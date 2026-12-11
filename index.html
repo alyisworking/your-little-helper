@@ -230,11 +230,42 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .wins ul{margin:8px 0 0;padding-left:20px}
 .empty{text-align:center;padding:30px 10px}
 .empty h2{font-size:28px;margin-bottom:6px}
+.aff{display:flex;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:6px 0 2px;box-shadow:0 6px 20px -16px #0006}
+.aff .ico{color:var(--c3);width:20px;height:20px}
+.aff p{margin:0;flex:1;font-weight:700;font-size:16px;line-height:1.4}
+.mst{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mst div{background:var(--soft);border-radius:12px;padding:10px 12px}
+.mst small{display:block;color:var(--mute);font-size:12.5px;font-weight:600}
+.mst b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.mlist{margin-top:12px}
+.mrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.mrow:last-child{border-bottom:0}
+.mrow .mt{flex:1;cursor:pointer;line-height:1.3}
+.mrow .mt b{font-weight:600;font-size:15px;display:block}
+.mrow .mt small{color:var(--mute);font-size:12.5px}.mrow .mt small.late{color:var(--acc);font-weight:700}
+.amt{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.spend{margin-top:12px}
+.spend summary{cursor:pointer;font-weight:700;color:var(--acc2);min-height:32px;display:flex;align-items:center}
+.spf{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;margin-top:8px}
+.spf select{grid-column:1/2}.spf .btn{grid-column:2/3}
+.cur{display:flex;align-items:center;background:var(--soft);border:1.5px solid var(--line);border-radius:12px;padding-left:12px;font-weight:700;color:var(--mute)}
+.cur input{border:0;background:transparent;padding-left:4px;min-width:0}
+.cur:focus-within{border-color:var(--acc2)}
+.mrec{list-style:none;margin:10px 0 0;padding:0}
+.mrec li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:14.5px}
+.mrec li span{flex:1;line-height:1.3}.mrec li small{display:block;color:var(--mute);font-size:12px}
+.mrec b{font-variant-numeric:tabular-nums}
+#ask{position:fixed;left:50%;top:22vh;transform:translateX(-50%);width:min(440px,calc(100% - 24px));z-index:43}
+#ask[hidden]{display:none}
+#ask h3{font-size:20px}
+.amtf{display:flex;gap:8px;flex-wrap:wrap}.amtf .cur{flex:1 1 140px}
+.qprev .tipn{color:var(--acc2)}
 .brk{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:6px}
 .brk p{margin:0;flex:1;font-size:14.5px}
 @media(max-width:900px){.today{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="view" id="v-today" aria-label="Today">
+  <div class="aff"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><p id="affText"></p><button class="btn ghost sm" data-a="affnext">Another one</button></div>
   <div class="vh"><h1 id="hello">Hello</h1><span class="mute" id="helloDate"></span></div>
   <div class="today">
     <div id="oneBox"></div>
@@ -246,6 +277,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
         <p class="small mute" id="ckNote" style="font-weight:400"></p>
       </div>
       <div class="card"><h3>Also on deck</h3><div id="deck"></div></div>
+      <div class="card money" id="money"></div>
       <div class="card wins"><h3>Wins today</h3><div id="wins"></div><div class="brk"><p>Need a reset? Take a two-minute break.</p><a class="btn sm" href="#breaks" data-a="randbreak">Surprise me</a></div></div>
     </div>
   </div>
@@ -427,6 +459,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 <div class="scrim" id="scrim" hidden data-a="close"></div>
 <aside id="drawer" hidden aria-label="Task details"></aside>
 <div class="card" id="modal" hidden role="dialog" aria-label="Themes and settings"></div>
+<div class="card" id="ask" hidden role="dialog" aria-label="Bill amount"></div>
 <div id="timer" hidden></div>
 <div id="toasts" aria-live="polite"></div>
 

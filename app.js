@@ -27,7 +27,7 @@ const CFG = window.LITTLE_STEPS_CONFIG || {};
 const sb = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(CFG.url, CFG.key) : null;
 
 const DEF = { titleCase: 'title', templates: {}, skin: 'scrapbook', todayN: 3, sprint: 10, remind: 15, autoBreak: true, useAI: true, breakAfter: true, nudges: true, morning: '09:00', evening: '20:30', energy: '', energyDate: '', avail: 0, availDate: '' };
-const S = { tasks: {}, set: { ...DEF }, mode: 'boot', user: null, view: 'today', cal: '', calSel: today(), jDate: today(), j: null, jOk: false, stuck: false, stuckWhy: '', openId: null, focusId: null, q: '', pf: '', showDone: false, tmode: 'steps', busy: {}, game: null, gameStop: null };
+const S = { money: {}, tasks: {}, set: { ...DEF }, mode: 'boot', user: null, view: 'today', cal: '', calSel: today(), jDate: today(), j: null, jOk: false, stuck: false, stuckWhy: '', openId: null, focusId: null, q: '', pf: '', showDone: false, tmode: 'steps', busy: {}, game: null, gameStop: null };
 const B = { now: { l: 'Do now', d: 'due soon or matters most', c: 'var(--acc)' }, next: { l: 'Up next', d: 'the next day or two', c: 'var(--acc2)' }, week: { l: 'Soon', d: 'this week-ish', c: 'var(--c3)' }, later: { l: 'Whenever', d: 'no rush, good-day tasks', c: 'var(--mute)' } };
 const SKINS = [['scrapbook', 'Scrapbook', '#f9d3e1', '#fffbf8', '#d4243d'], ['bloom', 'Cherry bloom', '#fde8ef', '#fffcfd', '#c03a72'], ['peach', 'Peach sorbet', '#ffe2d2', '#fffaf6', '#d9553a'], ['lemon', 'Lemon gingham', '#fff4c2', '#fffdf3', '#2c5fc4'], ['matcha', 'Matcha', '#e4eddb', '#fbfdf7', '#4a7d2b'], ['ocean', 'Ocean', '#d9ecf4', '#fbfeff', '#0a7ca3'], ['pastel', 'Pastel grid', '#f1edfb', '#ffffff', '#7253d3'], ['kraft', 'Kraft & gold', '#ece2cf', '#fcf9f2', '#a8741f'], ['minimal', 'Clean & simple', '#f3f3f1', '#ffffff', '#161616'], ['night', 'Night desk', '#14131d', '#1f1d2c', '#ff8fb3'], ['forest', 'Forest night', '#111d17', '#1a2a22', '#7ccf8c'], ['cocoa', 'Cocoa', '#1d1511', '#2a201a', '#eaa27c']];
 const STUCK = [
@@ -83,6 +83,18 @@ function saveJ() {
 async function getJ(d) {
   if (cloud()) { const r = await sb.from('journal').select('data').eq('day', d).maybeSingle(); if (r.error) throw r.error; return r.data ? r.data.data : {}; }
   return LS.get('j.' + d, {});
+}
+
+const money$ = n => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(+n || 0);
+function saveMoney(e) {
+  S.money[e.id] = e;
+  if (cloud()) write('m' + e.id, () => sb.from('money').upsert({ user_id: S.user.id, id: e.id, day: e.day, data: clean(e), updated_at: stamp() }, { onConflict: 'user_id,id' }));
+  else LS.set('money', S.money);
+}
+function delMoney(id) {
+  if (!S.money[id]) return; delete S.money[id];
+  if (cloud()) write('m' + id, () => sb.from('money').delete().eq('id', id));
+  else LS.set('money', S.money);
 }
 
 // ---------------- boot & auth ----------------
@@ -150,7 +162,8 @@ async function authSubmit(f) {
 async function startCloud(user) {
   S.mode = 'cloud'; S.user = user; LS.set('localMode', false);
   $('#boot').hidden = false; $('#auth').hidden = true;
-  const [t, s] = await Promise.all([sb.from('tasks').select('data'), sb.from('settings').select('data').maybeSingle()]);
+  const [t, s, mo] = await Promise.all([sb.from('tasks').select('data'), sb.from('settings').select('data').maybeSingle(), sb.from('money').select('data')]);
+  S.money = {}; if (!mo.error) for (const r of (mo.data || [])) if (r.data && r.data.id) S.money[r.data.id] = r.data;
   if (t.error || s.error) { $('#boot').hidden = true; toast('Couldn’t load your journal. Check your connection and refresh.'); }
   S.tasks = {}; for (const r of (t.data || [])) if (r.data && r.data.id) S.tasks[r.data.id] = r.data;
   S.set = { ...DEF, ...(s.data ? s.data.data : {}) };
@@ -161,7 +174,7 @@ async function startCloud(user) {
 }
 function startLocal() {
   S.mode = 'local'; S.user = null;
-  S.set = { ...DEF, ...LS.get('settings', {}) }; S.tasks = LS.get('tasks', {});
+  S.set = { ...DEF, ...LS.get('settings', {}) }; S.tasks = LS.get('tasks', {}); S.money = LS.get('money', {});
   applySkin(S.set.skin); showShell();
 }
 function showShell() {
@@ -248,7 +261,7 @@ function preview() {
   const p = parseQuick(raw), v = id => $(id).value;
   if (v('#qaDue')) p.due = v('#qaDue'); if (v('#qaTime')) p.time = v('#qaTime'); if (v('#qaEst')) p.est = +v('#qaEst'); if (v('#qaProj')) p.project = v('#qaProj');
   box.hidden = false;
-  box.innerHTML = `<span class="mute">Will add</span> <b>${esc(p.title)}</b>${window.Brain.describe(p, fmtDate, fmtTime).map(x => `<span class="pc">${esc(x)}</span>`).join('')}${p.notes.length ? `<span class="pn">${esc(p.notes.join(' '))}</span>` : ''}`;
+  box.innerHTML = `<span class="mute">Will add</span> <b>${esc(p.title)}</b>${window.Brain.describe(p, fmtDate, fmtTime).map(x => `<span class="pc">${esc(x)}</span>`).join('')}${p.money && !p.amount ? '<span class="pn tipn">Tip: add the amount, like $85, and it goes in your money tracker.</span>' : ''}${p.notes.length ? `<span class="pn">${esc(p.notes.join(' '))}</span>` : ''}`;
 }
 
 // ---------------- Claude (optional, through the Supabase edge function) ----------------
@@ -285,21 +298,24 @@ async function breakdown(id, silent) {
 function addTask(o) {
   const ex = o.explicit || {};
   const t = { id: newId(), title: String(o.title || 'New task').slice(0, 200), raw: (o.raw || '').slice(0, 300), notes: '', due: o.due || '', time: o.time || '', est: o.est || 30, imp: o.imp || 2, energy: o.energy || 'med',
-    project: o.project || '', cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
+    project: o.project || '', amount: o.amount || 0, cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
     steps: [], done: false, doneAt: 0, created: Date.now(), remind: o.remind ?? (+S.set.remind), notified: false, estSet: !!(ex.est || o.estSet), impSet: !!(ex.imp || o.impSet), enSet: !!o.enSet };
   saveTask(t);
   if (S.set.autoBreak) breakdown(t.id, true);
+  if (o.money && !t.amount) setTimeout(() => askAmount(t), 350);
   return t;
 }
 const doneToday = () => Object.values(S.tasks).filter(t => t.done && t.doneAt && ymd(new Date(t.doneAt)) === today());
 function complete(t, el) {
   t.done = !t.done; t.doneAt = t.done ? Date.now() : 0;
-  if (t.done) { if (S.focusId === t.id) S.focusId = null; S.stuck = false; burst(el); const n = doneToday().length + 1; toast(n === 1 ? 'First win of the day. Nice.' : n < 4 ? `That’s ${n} today. Keep it rolling.` : `${n} wins today. You’re on fire.`); }
+  if (catOf(t) === 'Bills') { if (t.done && +t.amount > 0) saveMoney({ id: 'b' + t.id, day: today(), amount: +t.amount, label: t.title, cat: 'Bills', kind: 'bill', taskId: t.id }); else if (!t.done) delMoney('b' + t.id); }
+  if (t.done) { if (S.focusId === t.id) S.focusId = null; S.stuck = false; burst(el); const n = doneToday().length; toast(n === 1 ? 'First win of the day. Nice.' : n < 4 ? `That’s ${n} today. Keep it rolling.` : `${n} wins today. You’re on fire.`); }
   saveTask(t);
 }
 function stepDone(t, el) {
   const s = nextStep(t); if (!s) { complete(t, el); return; }
   s.done = true; burst(el);
+  if (catOf(t) === 'Bills' && !(+t.amount > 0) && /amount|balance/i.test(s.t)) setTimeout(() => askAmount(t), 300);
   if (!nextStep(t)) { complete(t, el); return; }
   toast('Step done. On to the next tiny one.'); saveTask(t);
 }
@@ -338,6 +354,37 @@ function stepRow(it, n) {
   </div>`;
 }
 
+// ---------------- money ----------------
+function askAmount(t, then) {
+  const d = $('#ask'); S.askId = t.id; S.askThen = then || null;
+  d.innerHTML = `<h3>How much is “${esc(t.title)}”?</h3><p class="mute small" style="margin:4px 0 12px">It goes in your money tracker on the Today page when you mark it paid.</p>
+  <form data-form="amount" class="amtf"><label class="cur"><span>$</span><input name="amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="${+t.amount > 0 ? t.amount : ''}" aria-label="Amount in dollars" required></label><button class="btn pri">Save</button><button type="button" class="btn ghost" data-a="askskip">Not sure yet</button></form>`;
+  d.hidden = false; $('#scrim').hidden = false; setTimeout(() => d.querySelector('input').focus(), 30);
+}
+const SPEND = ['Groceries', 'Food & drinks', 'Transport', 'Shopping', 'Health', 'Fun', 'Home', 'Bills', 'Other'];
+function renderMoney() {
+  const box = $('#money'); if (!box) return;
+  const T = today(), ym = T.slice(0, 7), MON = MO[+ym.slice(5) - 1];
+  const entries = Object.values(S.money).filter(e => e.day && e.day.slice(0, 7) === ym).sort((a, b) => b.day.localeCompare(a.day) || 0);
+  const spent = entries.reduce((a, e) => a + (+e.amount || 0), 0);
+  const bills = openTasks().filter(t => catOf(t) === 'Bills').sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const dueMonth = bills.filter(t => !t.due || t.due.slice(0, 7) <= ym);
+  const toPay = dueMonth.reduce((a, t) => a + (+t.amount || 0), 0), unknown = dueMonth.filter(t => !(+t.amount > 0)).length;
+  const budget = +S.set.budget || 0, pct = budget ? Math.min(100, Math.round(spent / budget * 100)) : 0;
+  box.innerHTML = `<h3>Money in ${MON}</h3>
+  <div class="mst"><div><small>Paid &amp; spent</small><b>${money$(spent)}</b></div><div><small>Bills still due</small><b>${money$(toPay)}</b>${unknown ? `<small>+ ${unknown} without an amount</small>` : ''}</div></div>
+  ${budget ? `<div class="prog" style="margin:10px 0 4px"><div class="bar"><i style="width:${pct}%;${spent > budget ? 'background:var(--c3)' : ''}"></i></div>${pct}%</div><p class="small mute" style="margin:0">${money$(spent)} of your ${money$(budget)} budget${spent > budget ? '. Over budget, and that\u2019s okay. Just notice it.' : ''}</p>` : '<p class="small mute" style="margin:8px 0 0">Set a monthly budget in Themes &amp; settings if you like.</p>'}
+  ${bills.length ? `<div class="mlist">${bills.slice(0, 5).map(t => { const f = fmtDue(t); return `<div class="mrow" data-id="${t.id}"><div class="mt" data-a="open"><b>${esc(t.title)}</b><small class="${f.cls}">${f.txt ? 'Due ' + esc(f.txt) : 'No due date'}</small></div>${+t.amount > 0 ? `<span class="amt">${money$(t.amount)}</span>` : '<button class="btn sm" data-a="setamt">Add amount</button>'}<button class="btn sm" data-a="billpaid">Paid</button></div>`; }).join('')}</div>` : '<p class="small mute" style="margin:10px 0 0">No bills waiting. Add one above, like “pay hydro bill dec 20 $64”.</p>'}
+  <details class="spend"><summary>Log spending</summary><form data-form="spend" class="spf"><label class="cur"><span>$</span><input name="amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required aria-label="Amount"></label><input name="what" placeholder="What was it?" maxlength="60" aria-label="What was it"><select name="cat" aria-label="Category">${SPEND.map(c => `<option>${c}</option>`).join('')}</select><button class="btn pri">Add</button></form></details>
+  ${entries.length ? `<ul class="mrec">${entries.slice(0, 5).map(e => `<li><span>${esc(e.label || e.cat)}<small>${esc(e.cat)} · ${esc(fmtDate(e.day).slice(5))}</small></span><b>${money$(e.amount)}</b><button class="btn ghost sm" data-a="delmoney" data-v="${esc(e.id)}" aria-label="Remove">✕</button></li>`).join('')}</ul>` : ''}`;
+}
+const AFFIRM = ['Small steps still move you forward.', 'You don\u2019t have to do it all today. Just the next tiny thing.', 'Done is better than perfect.', 'Your brain works differently, not wrongly.', 'Starting is the hardest part, and you can start small.', 'Rest is productive too.', 'You\u2019re allowed to take breaks without earning them.', 'Progress, not perfection.', 'Five minutes counts.', 'You\u2019ve handled hard days before. You can handle this one.', 'It\u2019s okay to ask for help.', 'Messy action beats perfect planning.', 'Every task you finish is proof you can.', 'Be as kind to yourself as you\u2019d be to a friend.', 'Your worth isn\u2019t measured by your to-do list.', 'One thing at a time is enough.', 'You can begin again at any moment today.', 'Forgetting something doesn\u2019t make you a failure. It makes you human.', 'Your pace is a valid pace.', 'Celebrate the tiny wins. They add up.', 'You\u2019re doing better than you think.', 'It doesn\u2019t have to feel easy to be worth doing.', 'Today, good enough is great.', 'You can do hard things, in small pieces.', 'Your ideas matter, even the scattered ones.', 'Curiosity is your superpower.', 'Give yourself credit for showing up.', 'Unfinished doesn\u2019t mean failed.', 'Breathe in. Breathe out. Pick one small thing.', 'You don\u2019t need motivation to start. Starting creates motivation.', 'Be proud of how far you\u2019ve come.', 'Some days the win is just getting through. That counts.', 'Your energy is allowed to change. Plan with it, not against it.', 'You are more than your productivity.', 'A little progress each day adds up to big results.', 'Mistakes are just information.', 'You bring something no one else does.', 'It\u2019s okay to change the plan.', 'Drink some water. Stretch. Then one tiny step.', 'Hard things get easier once they\u2019re smaller.', 'Your future self will thank you for this one small thing.', 'You\u2019re not behind. You\u2019re on your own timeline.', 'Gentle and steady still gets there.', 'Choose kindness, starting with yourself.', 'Focus on what you can do, not on everything.', 'Today is a fresh page.', 'You deserve the same patience you give others.', 'Little joys are worth noticing.', 'You\u2019ve got this, one tiny step at a time.', 'Noticing you\u2019re stuck is already a step forward.'];
+function affirmation() {
+  const T = today(); let i = LS.get('aff.' + T, null);
+  if (i == null) { let h = 0; for (const c of T) h = (h * 31 + c.charCodeAt(0)) >>> 0; i = h % AFFIRM.length; }
+  return { i, text: AFFIRM[i % AFFIRM.length] };
+}
+
 // ---------------- render ----------------
 const seg = (a, opts, val) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-a="${a}" data-v="${v}" aria-pressed="${String(v) === String(val)}">${l}</button>`).join('')}</div>`;
 function renderAll() {
@@ -357,6 +404,8 @@ function greet() { const h = new Date().getHours(); return h < 5 ? 'Hello, night
 function renderToday() {
   const name = S.user && S.user.user_metadata && S.user.user_metadata.name;
   $('#hello').textContent = greet() + (name ? ', ' + name : '');
+  $('#affText').textContent = affirmation().text;
+  renderMoney();
   $('#helloDate').textContent = fmtDate(today());
   $('#enSeg').innerHTML = seg('energy', [['low', 'Low'], ['med', 'Okay'], ['high', 'High']], enToday());
   $('#avSeg').innerHTML = seg('avail', [[15, '15 min'], [30, '30 min'], [60, '1 hour'], [120, '2+ hours']], avToday());
@@ -513,6 +562,7 @@ function renderDrawer() {
   <div class="g2"><label class="fl">Total minutes<input type="number" min="5" step="5" data-f="est" value="${+t.est || 30}"></label><label class="fl">Remind me<select data-f="remind">${remindOpts(t.remind)}</select></label></div>
   <div class="fl">How much it matters${seg('dimp', [[1, 'A little'], [2, 'Some'], [3, 'A lot']], t.imp || 2)}</div>
   <div class="fl">Energy it takes${seg('den', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']], t.energy || 'med')}</div>
+  ${catOf(t) === 'Bills' || +t.amount > 0 ? `<label class="fl">Amount<span class="cur"><span>$</span><input type="number" inputmode="decimal" step="0.01" min="0" data-f="amount" value="${+t.amount > 0 ? t.amount : ''}" placeholder="0.00"></span></label>` : ''}
   <div class="g2"><label class="fl">Category<select data-f="catName">${window.Brain.cats.map(c => `<option${c === catOf(t) ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label class="fl">Project (optional)<input data-f="project" list="projs" value="${esc(t.project)}"></label></div>
   <label class="fl">Notes<textarea data-f="notes" rows="3">${esc(t.notes)}</textarea></label>
   <div class="dh" style="margin-top:6px"><h3 style="margin:0">Tiny steps</h3>${(t.steps || []).length ? `<button class="btn ghost sm" data-a="savetpl">Save as my template</button>` : ''}</div>
@@ -522,7 +572,8 @@ function renderDrawer() {
   <div class="acts"><button class="btn" data-a="break"${S.busy[t.id] ? ' disabled' : ''}>${aiOn() ? 'Break down with Claude' : 'Suggest steps'}</button><button class="btn pri" data-a="sprint">Start sprint</button><button class="btn" data-a="done">${t.done ? 'Reopen' : 'Mark done'}</button><button class="btn ghost danger" data-a="del">Delete</button></div>`;
 }
 function openDrawer(id) { S.openId = id; $('#drawer').hidden = false; $('#scrim').hidden = false; renderDrawer(); }
-function closeAll() { S.openId = null; $('#drawer').hidden = true; $('#modal').hidden = true; $('#scrim').hidden = true; delete $('#drawer').dataset.id; }
+function closeAsk() { $('#ask').hidden = true; if ($('#drawer').hidden && $('#modal').hidden) $('#scrim').hidden = true; S.askId = null; S.askThen = null; }
+function closeAll() { $('#ask').hidden = true; S.openId = null; $('#drawer').hidden = true; $('#modal').hidden = true; $('#scrim').hidden = true; delete $('#drawer').dataset.id; }
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 function renderSettings() {
@@ -533,6 +584,7 @@ function renderSettings() {
     <div><h3>Theme</h3><div class="sw">${SKINS.map(([k, l, bg, p, a]) => `<button data-a="skin" data-v="${k}" aria-pressed="${st.skin === k}"><div class="pv" style="background:${bg}"><b style="background:${p}"></b><i style="background:${a}"></i></div>${l}</button>`).join('')}</div></div>
     <div><h3>Tidy my task titles</h3>${seg('sTC', [['title', 'Pay Telus Bill'], ['sentence', 'Pay Telus bill'], ['asis', 'Keep what I typed']], st.titleCase || 'title')}</div>
     <div><h3>My step templates</h3>${Object.keys(st.templates || {}).length ? Object.entries(st.templates).map(([k, v]) => `<div class="trow" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(window.Brain.labelFor(k) || 'Other tasks')}</b> <span class="mute small">${v.length} steps</span></span><button class="btn ghost sm" data-a="deltpl" data-v="${esc(k)}">Remove</button></div>`).join('') : '<p class="small mute" style="margin:0">None yet. Open a task, edit its steps the way you like, then tap “Save as my template”. Similar tasks will use your steps from then on.</p>'}</div>
+    <div><h3>Monthly budget (optional)</h3><label class="cur" style="max-width:220px"><span>$</span><input type="number" inputmode="decimal" min="0" step="10" data-s="budget" value="${+st.budget > 0 ? st.budget : ''}" placeholder="e.g. 1500"></label><p class="small mute" style="margin:6px 0 0">Shows how your paid bills and logged spending compare, on the Today page.</p></div>
     <div><h3>Today page shows</h3>${seg('sN', [[1, '1 thing at a time'], [3, '3 things'], [5, '5 things']], st.todayN)}</div>
     <div><h3>Focus sprint length</h3>${seg('sSp', [[5, '5 min'], [10, '10 min'], [15, '15 min'], [25, '25 min']], st.sprint)}<label class="trow" style="margin-top:10px"><input type="checkbox" data-s="breakAfter" ${st.breakAfter ? 'checked' : ''}> Suggest a break after each sprint</label></div>
     <div><h3>Default reminder for new tasks</h3><select data-s="remind">${remindOpts(st.remind)}</select><p class="small mute" style="margin:6px 0 0">Tasks without a time remind you at 9:00 am on the due day.</p></div>
@@ -643,6 +695,8 @@ document.addEventListener('submit', e => {
     return;
   }
   if (f.dataset.form === 'step') { const t = S.tasks[S.openId]; const x = f.st.value.trim(); if (!t || !x) return; t.steps = [...(t.steps || []), { id: newId(), t: x.slice(0, 140), m: clampI(f.m.value, 1, 240, 10), done: false }]; saveTask(t); renderDrawer(); $('#drawer [name=st]').focus(); return; }
+  if (f.dataset.form === 'amount') { const t = S.tasks[S.askId]; const v = Math.round((parseFloat(f.amt.value) || 0) * 100) / 100; if (t && v > 0) { t.amount = v; saveTask(t); toast(`Saved ${money$(v)} for “${t.title}”.`); } const then = S.askThen; closeAsk(); if (then && t) then(t); return; }
+  if (f.dataset.form === 'spend') { const v = Math.round((parseFloat(f.amt.value) || 0) * 100) / 100; if (!(v > 0)) return; saveMoney({ id: newId(), day: today(), amount: v, label: f.what.value.trim().slice(0, 60) || f.cat.value, cat: f.cat.value, kind: 'spend' }); renderMoney(); toast(`Logged ${money$(v)}.`); return; }
   if (f.dataset.form === 'joy') { const x = f.joy.value.trim(); if (!x || !S.j) return; S.j.joys = [...(S.j.joys || []), x.slice(0, 140)]; saveJ(); renderJ(); $('#jbox [name=joy]').focus(); }
 });
 document.addEventListener('click', e => {
@@ -675,7 +729,7 @@ document.addEventListener('click', e => {
     case 'notif': (async () => { try { await Notification.requestPermission(); } catch {} renderSettings(); if (Notification.permission === 'granted') notify('Your Little Helper', 'Notifications are on.'); })(); break;
     case 'notiftest': notify('Your Little Helper', 'This is what a reminder looks like.', 'test'); break;
     case 'install': if (deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; $$('.installBtn').forEach(b => b.hidden = true); if (!$('#modal').hidden) renderSettings(); }); } else { $('#modal').hidden = false; $('#scrim').hidden = false; renderSettings(); } break;
-    case 'copy': { const data = JSON.stringify({ tasks: Object.values(S.tasks), settings: S.set }, null, 2); navigator.clipboard.writeText(data).then(() => toast('Copied your data.'), () => toast('Couldn’t copy here.')); break; }
+    case 'copy': { const data = JSON.stringify({ tasks: Object.values(S.tasks), money: Object.values(S.money), settings: S.set }, null, 2); navigator.clipboard.writeText(data).then(() => toast('Copied your data.'), () => toast('Couldn’t copy here.')); break; }
     case 'calprev': case 'calnext': { const [y, m] = S.cal.split('-').map(Number); S.cal = ymd(new Date(y, m - 1 + (a === 'calnext' ? 1 : -1), 1)).slice(0, 7); renderCal(); break; }
     case 'caltoday': S.cal = today().slice(0, 7); S.calSel = today(); renderCal(); break;
     case 'calday': S.calSel = el.dataset.d; renderCal(); if (matchMedia('(max-width:900px)').matches) $('#dayp').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); break;
@@ -692,6 +746,7 @@ document.addEventListener('click', e => {
     case 'lstep': if (t) { const s = (t.steps || []).find(x => x.id === (el.dataset.sid || el.closest('[data-sid]').dataset.sid)); if (!s) break;
       if (!s.done && s !== nextStep(t)) { /* doing a later step first is fine */ }
       s.done = !s.done;
+      if (s.done && catOf(t) === 'Bills' && !(+t.amount > 0) && /amount|balance/i.test(s.t)) setTimeout(() => askAmount(t), 300);
       if (s.done) { burst(el); if (!nextStep(t)) { complete(t, el); break; } if (S.tmode === 'steps') toast(`Nice. Next for “${t.title}”: ${nextStep(t).t}`); }
       else if (t.done) { t.done = false; t.doneAt = 0; }
       saveTask(t); } break;
@@ -709,6 +764,11 @@ document.addEventListener('click', e => {
     case 'deltpl': { const tp = { ...(S.set.templates || {}) }; delete tp[v]; S.set.templates = tp; saveSet(); renderSettings(); break; }
     case 'sTC': S.set.titleCase = v; saveSet(); renderSettings(); break;
     case 'game': openGame(v); break;
+    case 'affnext': { const cur = affirmation().i; let n = cur; while (n === cur) n = Math.floor(Math.random() * AFFIRM.length); LS.set('aff.' + today(), n); $('#affText').textContent = AFFIRM[n]; break; }
+    case 'setamt': if (t) askAmount(t); break;
+    case 'billpaid': if (t) { if (+t.amount > 0) complete(t, el); else askAmount(t, tt => complete(tt, el)); } break;
+    case 'askskip': closeAsk(); break;
+    case 'delmoney': delMoney(v); renderMoney(); break;
     case 'randbreak': e.preventDefault(); if (location.hash !== '#breaks') location.hash = '#breaks'; setTimeout(randomGame, 30); break;
   }
 });
@@ -719,10 +779,11 @@ document.addEventListener('change', e => {
     if (f === 'title') { v = v.trim(); if (!v) { el.value = t.title; return; } }
     if (f === 'est') { v = clampI(v, 5, 1440, 30); t.estSet = true; }
     if (f === 'remind') v = +v;
-    t[f] = v; if (['due', 'time', 'remind'].includes(f)) t.notified = false; saveTask(t); return;
+    if (f === 'amount') { v = Math.max(0, Math.round((parseFloat(v) || 0) * 100) / 100); if (t.done && S.money['b' + t.id]) saveMoney({ ...S.money['b' + t.id], amount: v }); }
+    t[f] = v; if (['due', 'time', 'remind'].includes(f)) t.notified = false; saveTask(t); if (f === 'catName') renderDrawer(); return;
   }
   if (el.dataset.st) { const t = S.tasks[S.openId]; const s = t && (t.steps || []).find(x => x.id === el.closest('[data-sid]').dataset.sid); if (!s) return; if (el.dataset.st === 't') { if (el.value.trim()) s.t = el.value.trim(); else el.value = s.t; } else s.m = clampI(el.value, 1, 240, 5); saveTask(t); return; }
-  if (el.dataset.s) { const k = el.dataset.s; S.set[k] = el.type === 'checkbox' ? el.checked : k === 'remind' ? +el.value : el.value; saveSet(); if (k === 'breakAfter') drawTimer(); return; }
+  if (el.dataset.s) { const k = el.dataset.s; S.set[k] = el.type === 'checkbox' ? el.checked : (k === 'remind' || k === 'budget') ? +el.value : el.value; saveSet(); if (k === 'budget') renderMoney(); if (k === 'breakAfter') drawTimer(); return; }
   if (el.id === 'pf') { S.pf = el.value; renderAll(); }
   if (el.closest && el.closest('#more')) preview();
 });

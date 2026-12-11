@@ -51,93 +51,159 @@ function formatTitle(t, mode) {
 
 // ---------- kinds of tasks ----------
 // Each kind: how to spot it, a tidy title, defaults, and step templates. {X} is the thing or person.
+const x = (X, alt) => !X ? alt : /^(your|the) /.test(X) ? X : capWords(X);
+const FAMILY = new Set(['mom', 'mum', 'dad', 'grandma', 'grandpa', 'nana', 'papa']);
+const REL = new Set(['landlord', 'boss', 'manager', 'friend', 'friends', 'partner', 'roommate', 'neighbour', 'neighbor', 'team', 'sister', 'brother', 'teacher', 'coach']);
+const THE = new Set(['recruiter', 'client', 'clients', 'doctor', 'dentist', 'bank', 'school', 'hiring']);
+const who = w => { const l = w.toLowerCase(); return FAMILY.has(l) ? cap(l) : REL.has(l) ? 'your ' + l : THE.has(l) ? 'the ' + l : NOT_NAME.has(l) ? '' : w; };
+const has = (t, re) => re.test(t || '');
 const CATS = [
   { key: 'message', label: 'Emails & Messages', est: 15, energy: 'med', imp: 2,
-    test: /^(email|e-mail|message|msg|text|dm|reply(?: to)?|respond to|write (?:back )?to|follow(?:[ -])?up(?: with| on)?|send (?:a )?(?:note|message|email) to|thank)\b/i,
-    obj: t => { const m = t.match(/^(?:email|e-mail|message|msg|text|dm|reply(?: to)?|respond to|write (?:back )?to|follow(?:[ -])?up(?: with| on)?|send (?:a )?(?:note|message|email) to|thank)\s+(\S+)/i); return m && !NOT_NAME.has(m[1].toLowerCase()) ? m[1] : ''; },
-    title: (t, X) => X ? t.replace(new RegExp('\\b' + X + '\\b'), capWords(X)) : t,
-    steps: X => [[`Find your last message with ${X ? capWords(X) : 'them'}`, 2], ['Jot down 3 bullet points of what to say', 5], ['Write it out. Messy is fine.', 8], ['Read it once, then hit send', 3]] },
+    test: /^(email|e-mail|message|msg|text|dm|whatsapp|reply(?: to)?|respond to|write (?:back )?to|follow(?:[ -])?up(?: with| on)?|send (?:a )?(?:note|message|email) to|thank)\b/i,
+    obj: t => { const m = t.match(/^(?:email|e-mail|message|msg|text|dm|whatsapp|reply(?: to)?|respond to|write (?:back )?to|follow(?:[ -])?up(?: with| on)?|send (?:a )?(?:note|message|email) to|thank)\s+(?:my\s+|the\s+)?(\S+)/i); return m ? who(m[1]) : ''; },
+    title: (t, X) => X && !/^(your|the) /.test(X) ? t.replace(new RegExp('\\b' + X + '\\b', 'i'), capWords(X)) : t,
+    steps: (X, sub, t) => {
+      const who = x(X, 'them');
+      if (has(t, /^(text|msg|dm|message|whatsapp)\b/)) return [[`Open your chat with ${who}`, 1], ['Type what you want to say. Short is fine.', 3], ['Read it once and send', 1]];
+      if (has(t, /^(reply|respond)/)) return [[`Open the message from ${who}`, 1], ['Decide your answer in one sentence', 3], ['Write the reply', 6], ['Read it once and send', 2]];
+      if (has(t, /^follow/)) return [[`Find your last message with ${who}`, 2], ['Write a short, friendly nudge (2 or 3 sentences)', 5], ['Send it and note today’s date', 2]];
+      if (has(t, /^thank/)) return [['Write 2 lines: what they did and how it helped', 5], ['Send it', 1]];
+      return [[X ? `Find your last email with ${who}, or start a new one` : 'Open your inbox and start a new email', 2], ['Write the subject line and 3 bullet points', 5], ['Turn the bullets into short sentences', 7], ['Check names and typos, then send', 3]];
+    } },
   { key: 'call', label: 'Calls', est: 15, energy: 'med', imp: 2,
     test: /^(call|phone|ring|facetime|ring up|call back)\b/i,
-    obj: t => { const m = t.match(/^(?:call back|ring up|call|phone|ring|facetime)\s+(\S+)/i); return m && !NOT_NAME.has(m[1].toLowerCase()) ? m[1] : (t.match(/^(?:call|phone)\s+(?:the\s+|my\s+)?(\S+)/i) || [])[1] || ''; },
-    title: (t, X) => X ? t.replace(new RegExp('\\b' + X + '\\b'), capWords(X)) : t,
-    steps: X => [[`Find the number for ${X ? capWords(X) : 'them'}`, 2], ['Write down the 2 or 3 things you need to ask', 5], ['Make the call. Voicemail counts: leave a short message.', 10], ['Note what you agreed to', 3]] },
-  { key: 'bill', label: 'Bills', est: 10, energy: 'low', imp: 3,
-    test: /\b(pay|bills?|invoice|rent|mortgage|credit card|utilities|tuition|transfer money|e-?transfer)\b/i,
+    obj: t => { const m = t.match(/^(?:call back|ring up|call|phone|ring|facetime)\s+(?:the\s+|my\s+)?(\S+)/i); return m && !['about', 're', 'to', 'back'].includes(m[1].toLowerCase()) ? (who(m[1]) || 'the ' + m[1].toLowerCase()) : ''; },
+    title: (t, X) => X && !/^(your|the) /.test(X) ? t.replace(new RegExp('\\b' + X + '\\b', 'i'), capWords(X)) : t,
+    steps: X => [[`Find the number for ${x(X, 'them')}`, 2], ['Write down what you need to ask or say', 5], ['Make the call. Voicemail counts: leave a short message.', 10], ['Write down what you agreed on, or the next step', 3]] },
+  { key: 'bill', label: 'Bills', est: 10, energy: 'low', imp: 3, money: true,
+    test: /\b(pay|bills?|invoice|rent|mortgage|credit card|utilities|tuition|subscription|membership|transfer money|e-?transfer)\b/i,
     parse(t) {
       let m;
       if ((m = t.match(/^(?:pay\s+)?(?:the\s+|my\s+|our\s+)?bills?\s+(?:for|to|from|with|at|on)\s+(?:the\s+|my\s+)?(.+)$/i))) return { X: m[1], title: `Pay ${capWords(m[1])} bill` };
       if ((m = t.match(/^(?:pay\s+)?(?:the\s+|my\s+|our\s+)?(.+?)\s+bills?$/i))) return { X: m[1], title: `Pay ${capWords(m[1])} bill` };
+      if ((m = t.match(/^(?:pay\s+|renew\s+|cancel\s+)?(?:the\s+|my\s+|our\s+)?(.+?)\s+(subscription|membership)$/i))) return { X: m[1], title: t };
       if ((m = t.match(/^(?:pay\s+)(?:the\s+|my\s+|our\s+)?(.+)$/i))) return { X: m[1], title: `Pay ${m[1]}` };
       return { X: '', title: t };
     },
-    steps: X => [[X ? `Log in to ${capWords(X)} or find the bill` : 'Find the bill or log in to the account', 3], ['Check the amount and the due date', 2], ['Pay it and save the confirmation', 5], ['Write down when the next one is due', 2]] },
-  { key: 'job', label: 'Job Application', est: 45, energy: 'high', imp: 2,
-    test: /\b(apply|application|job|resume|résumé|cv|cover letter|interview|recruiter|linkedin|portfolio|networking|hiring manager)\b/i,
+    steps: (X, sub, t) => {
+      const who = x(X, 'the');
+      if (has(t, /\brent\b/)) return [['Check the rent amount and how your landlord takes payment', 2], ['Send the e-transfer or payment', 5], ['Save the confirmation or receipt', 2], ['Set a reminder for next month', 1]];
+      if (has(t, /credit card|visa|mastercard|amex/)) return [[`Log in to your ${X ? capWords(X) + ' ' : ''}credit card account`, 3], ['Check the statement balance and the minimum payment', 3], ['Pay the full balance if you can, or at least the minimum', 5], ['Save the confirmation number', 2]];
+      if (has(t, /subscription|membership|netflix|spotify|disney|gym|apple|amazon prime/)) return [[`Log in to ${x(X, 'the account')}`, 3], ['Check the charge and the renewal date', 2], ['Decide: keep it or cancel it?', 3], ['Pay or cancel, then save the confirmation', 5]];
+      if (has(t, /e-?transfer|transfer money|send money/)) return [['Check who you’re paying and how much', 2], ['Open your banking app', 1], ['Send the e-transfer', 3], ['Screenshot the confirmation', 1]];
+      return [[`Open the ${who === 'the' ? '' : who + ' '}bill (email, app or website)`.replace('  ', ' '), 3], ['Check the amount owing and the due date', 2], [`Pay it in your banking app or the ${who === 'the' ? 'company’s' : who} app`, 5], ['Save the confirmation number', 2], ['Note when the next bill is due', 1]];
+    } },
+  { key: 'job', label: 'Job Application', est: 50, energy: 'high', imp: 2,
+    test: /\b(apply|application|job|resume|résumé|cv|cover letter|interview|recruiter|linkedin|portfolio|networking|coffee chat|hiring manager)\b/i,
     parse(t) {
       let m;
       if ((m = t.match(/^apply\s+(?:for\s+(?:the\s+|a\s+)?(?:job|role|position)\s+)?(?:to|at|with|for)\s+(?:the\s+)?(.+)$/i))) { const X = m[1].replace(/\s+(?:job|role|position|posting|opening)$/i, ''); return { X, title: `Apply to ${capWords(X)}`, sub: 'apply' }; }
       if (/interview/i.test(t)) { m = t.match(/interview\s+(?:with|at|for)\s+(.+)$/i) || t.match(/^(?:prep(?:are)? for\s+)?(.+?)\s+interview/i); const X = m ? m[1].replace(/^(?:the|my|an?)\s+/i, '') : ''; return { X, title: X ? `Prep for ${capWords(X)} interview` : 'Prep for interview', sub: 'interview' }; }
+      if (/cover letter/i.test(t)) { m = t.match(/cover letter\s+(?:for|to)\s+(.+)$/i); return { X: m ? m[1] : '', title: t, sub: 'cover' }; }
+      if (/coffee chat|networking/i.test(t)) return { X: '', title: t, sub: 'network' };
       if (/\b(resume|résumé|cv|linkedin|portfolio)\b/i.test(t)) return { X: '', title: t, sub: 'update' };
-      return { X: '', title: t, sub: /apply|application|cover letter/i.test(t) ? 'apply' : 'update' };
+      return { X: '', title: t, sub: /apply|application/i.test(t) ? 'apply' : 'update' };
     },
-    steps: (X, sub) => sub === 'interview'
-      ? [['Reread the job posting', 5], [`Look up ${X ? capWords(X) : 'the company'}: recent news, products, values`, 10], ['Write 3 short stories: the situation, what you did, the result', 15], ['Write 3 questions to ask them', 5], ['Sort out the logistics: link or route, outfit, time', 5]]
-      : sub === 'apply'
-        ? [['Open the job posting and save a copy', 3], ['Highlight the 3 things they care about most', 5], ['Tweak your resume headline and 2 bullets to match', 15], ['Write a rough cover letter draft', 15], ['Proofread once, then submit', 5], ['Log it: date, link, contact', 2]]
-        : [['Open the document or profile', 2], ['Pick one section to improve today', 2], ['Rewrite it with numbers and results', 15], ['Read it out loud once, then save', 3]] },
+    steps: (X, sub) => {
+      const co = x(X, 'the company');
+      if (sub === 'interview') return [['Reread the job posting', 5], [`Look up ${co}: recent news, products, values`, 10], ['Write 3 short stories: the situation, what you did, the result', 15], ['Practise “tell me about yourself” out loud once', 5], ['Write 3 questions to ask them', 5], ['Sort out the logistics: link or route, outfit, time', 5]];
+      if (sub === 'cover') return [[`Reread the ${X ? co + ' ' : ''}job posting`, 3], ['Note why you want this role, in one sentence', 3], ['Pick one result from your past work that fits', 5], ['Write the draft: why them, why you, that result', 20], ['Read it out loud once, fix and save', 5]];
+      if (sub === 'network') return [['Pick who you’ll reach out to', 3], ['Write a short, warm message', 7], ['Send it', 1], ['Note the date so you can follow up in a week', 1]];
+      if (sub === 'apply') return [[`Open the ${X ? co + ' ' : ''}posting and save a copy (postings disappear)`, 3], ['Highlight the 3 skills they mention most', 5], ['Tweak your resume: headline and 2 bullets that match', 15], [`Write a short cover letter: why ${co}, why you, one result`, 20], ['Proofread both once, then submit', 5], ['Log it: date, role, link, contact', 2]];
+      return [['Open your resume or profile', 2], ['Pick one section to improve today', 2], ['Rewrite it with numbers and results', 15], ['Ask: would a recruiter get it in 6 seconds?', 3], ['Save it and update the date', 1]];
+    } },
   { key: 'book', label: 'Appointments', est: 15, energy: 'low', imp: 2,
     test: /^(book|schedule|reschedule|reserve|make an? (?:appointment|reservation|booking))\b|\bappointment\b/i,
     parse(t) {
-      const m = t.match(/^(book|schedule|reschedule|make)\s+(?:an?\s+|my\s+)?(dentist|doctor|physio|physiotherapist|massage|haircut|hair|eye exam|optometrist|vet|nails?|chiro|chiropractor|lashes|brows|facial)\b(.*)$/i);
+      const m = t.match(/^(book|schedule|reschedule|make)\s+(?:an?\s+|my\s+)?(dentist|doctor|physio|physiotherapist|massage|haircut|hair|eye exam|optometrist|vet|nails?|chiro|chiropractor|lashes|brows|facial|therapist|counsellor|counselor)\b(.*)$/i);
       if (m && !/appointment/i.test(t)) return { X: m[2], title: `${cap(m[1].toLowerCase())} ${m[2]} appointment${m[3]}` };
       return { X: (t.match(/(?:book|schedule|reschedule|reserve)\s+(?:an?\s+|my\s+|the\s+)?(.+?)(?:\s+appointment)?$/i) || [])[1] || '', title: t };
     },
-    steps: X => [[`Find the booking link or phone number${X ? ' for the ' + X.toLowerCase() : ''}`, 3], ['Check your calendar for 2 or 3 times that work', 3], ['Book it', 5], ['Add the date here so you get a reminder', 2]] },
+    steps: (X, sub, t) => {
+      const what = X ? X.toLowerCase() : '';
+      const health = /dentist|doctor|physio|eye|optometrist|chiro|therapist|counsel|clinic|vet/.test(t);
+      const st = [[`Find the ${what ? what + ' ' : ''}booking link or phone number`, 3], ['Check your calendar for 2 or 3 times that work', 3], [has(t, /^reschedule/) ? 'Cancel the old time and book the new one' : 'Book the appointment', 5], ['Add the date and time here so you get a reminder', 2]];
+      if (health) st.push(['Note what to bring: care card, insurance, questions', 3]);
+      return st;
+    } },
   { key: 'admin', label: 'Paperwork', est: 40, energy: 'high', imp: 3,
-    test: /\b(tax(?:es)?|forms?|paperwork|renew|license|licence|passport|claim|receipts?|expenses?|insurance|benefits|ei|cra|lease|contract|documents?|reimburse(?:ment)?|refund)\b/i,
-    steps: () => [['Gather the documents and logins you need', 10], ['Fill in one section at a time', 15], ['Double-check names, numbers and dates', 5], ['Submit it and save the confirmation', 5]] },
+    test: /\b(tax(?:es)?|forms?|paperwork|renew|license|licence|passport|claim|receipts?|expenses?|insurance|benefits|ei|cra|lease|contract|documents?|reimburse(?:ment)?|refund|sign)\b/i,
+    steps: (X, sub, t) => {
+      if (has(t, /\btax/)) return [['Make one folder for this year’s tax slips', 3], ['Gather your slips and receipts (check your email and CRA My Account)', 15], ['Open your tax software and fill in one section', 20], ['Review the summary page', 10], ['File it and save the confirmation', 5]];
+      if (has(t, /renew|passport|licen[cs]e|\bid\b/)) return [['Check the expiry date and what the renewal needs', 5], ['Fill in the renewal form online', 15], ['Get photos or documents ready if needed', 15], ['Submit, pay, and save the confirmation', 5], ['Add the pickup or delivery date here', 2]];
+      if (has(t, /claim|reimburse|refund|insurance|expense/)) return [['Find the receipts or documents', 5], ['Log in to the claim portal', 3], ['Fill in the claim, one section at a time', 10], ['Upload the receipts and submit', 5], ['Note the claim number', 1]];
+      if (has(t, /sign|lease|contract/)) return [['Open the document', 2], ['Read the key parts: dates, money, cancellation', 10], ['Write down any questions and ask them', 5], ['Sign it and save a copy', 3]];
+      return [['Gather the documents and logins you need', 10], ['Fill in one section at a time', 15], ['Double-check names, numbers and dates', 5], ['Submit it and save the confirmation', 5]];
+    } },
   { key: 'laundry', label: 'House Work', est: 25, energy: 'low', imp: 1,
     test: /\b(laundry|wash(?:ing)? (?:clothes|sheets|towels)|fold (?:clothes|laundry)|change (?:the )?sheets)\b/i,
-    steps: () => [['Gather everything into one basket', 3], ['Start the wash', 2], ['Switch to the dryer. Set a timer so you don’t forget.', 3], ['Fold while listening to something you like', 10], ['Put it all away', 5]] },
+    steps: (X, sub, t) => has(t, /sheets/) ? [['Strip the bed', 3], ['Put the sheets in the wash', 2], ['Put fresh sheets on the bed', 7], ['Dry the old ones and put them away', 5]]
+      : [['Gather everything into one basket', 3], ['Start the wash', 2], ['Move it to the dryer. Set a timer so you don’t forget.', 3], ['Fold while listening to something you like', 10], ['Put it all away', 5]] },
   { key: 'dishes', label: 'House Work', est: 15, energy: 'low', imp: 1,
     test: /\b(dishes|dishwasher|kitchen sink)\b/i,
-    steps: () => [['Clear everything to one side of the sink', 2], ['Load or wash the easy stuff first', 5], ['Do the pots and pans', 5], ['Wipe the counter, done', 2]] },
+    steps: (X, sub, t) => has(t, /unload|empty/) ? [['Open the dishwasher', 1], ['Put away the cutlery first', 3], ['Then plates and bowls', 4], ['Then cups', 2]]
+      : [['Clear everything to one side of the sink', 2], ['Load or wash the easy stuff first', 5], ['Do the pots and pans', 5], ['Wipe the counter, done', 2]] },
   { key: 'clean', label: 'House Work', est: 30, energy: 'med', imp: 1,
-    test: /\b(clean|tidy|vacuum|mop|dust|declutter|organi[sz]e (?:my |the )?(?:room|closet|desk|drawer|kitchen|bathroom|fridge|garage)|wipe)\b/i,
-    steps: () => [['Put on music and grab a bag or basket', 2], ['Clear just one surface', 10], ['Move things that belong somewhere else', 10], ['Quick wipe or vacuum', 10], ['Stop and look at what you did', 1]] },
+    test: /\b(clean|tidy|vacuum|mop|dust|declutter|organi[sz]e (?:my |the )?(?:room|closet|desk|drawer|kitchen|bathroom|fridge|garage)|wipe|take out (?:the )?(?:trash|garbage|recycling)|trash|garbage|recycling)\b/i,
+    steps: (X, sub, t) => {
+      if (has(t, /trash|garbage|recycling/)) return [['Tie up the bags', 2], ['Check the recycling too', 2], ['Take them out', 3], ['Put fresh bags in', 1]];
+      if (has(t, /bathroom|toilet|shower/)) return [['Spray the sink, toilet and shower, then let it sit', 3], ['Wipe the sink and mirror', 5], ['Scrub the toilet', 5], ['Rinse the shower or tub', 5], ['Quick sweep of the floor', 3]];
+      if (has(t, /kitchen|stove|oven/)) return [['Clear the counters', 5], ['Dishes into the dishwasher or sink', 5], ['Wipe the counters and stove', 5], ['Take out the trash', 2], ['Sweep the floor', 3]];
+      if (has(t, /fridge/)) return [['Toss anything expired', 5], ['Take out one shelf and wipe it', 5], ['Wipe the rest of the shelves', 10], ['Put things back, oldest at the front', 5]];
+      if (has(t, /closet|drawer|declutter|organi/)) return [['Grab 3 bags: keep, donate, toss', 2], ['Empty one shelf or drawer', 5], ['Sort it into the bags', 10], ['Put the keep pile back neatly', 5], ['Put the donate bag by the door', 1]];
+      if (has(t, /desk/)) return [['Clear everything off the desk', 3], ['Toss trash and put away dishes', 3], ['Wipe it down', 2], ['Put back only what you use daily', 5]];
+      if (has(t, /vacuum|mop/)) return [['Pick up things on the floor', 5], ['Vacuum one room at a time', 15], ['Mop if needed', 10]];
+      if (has(t, /bedroom|room/)) return [['Put on music and grab a basket', 2], ['Clothes into the hamper or closet', 5], ['Clear your nightstand and surfaces', 5], ['Make the bed', 3], ['Quick vacuum', 5]];
+      return [['Put on music and grab a bag or basket', 2], ['Clear just one surface', 10], ['Move things that belong somewhere else', 10], ['Quick wipe or vacuum', 10], ['Stop and look at what you did', 1]];
+    } },
   { key: 'shop', label: 'Errands', est: 30, energy: 'med', imp: 2,
     test: /\b(groceries|grocery|shopping|shop for|buy|order|get more|restock|top up)\b/i,
-    parse(t) { if (/^(?:get|do|go)\s+(?:the\s+)?groceries|^groceries$|^grocery shopping$/i.test(t)) return { X: 'groceries', title: 'Get groceries', sub: 'groceries' }; const m = t.match(/^(?:buy|order|get more|restock|shop for)\s+(?:a\s+|an\s+|some\s+|the\s+|new\s+)?(.+)$/i); return { X: m ? m[1] : '', title: t, sub: /grocer/i.test(t) ? 'groceries' : 'buy' }; },
+    parse(t) { if (/^(?:get|do|go)\s+(?:the\s+)?groceries|^groceries$|^grocery shopping$|^go grocery/i.test(t)) return { X: 'groceries', title: 'Get groceries', sub: 'groceries' }; const m = t.match(/^(?:buy|order|get more|restock|shop for)\s+(?:a\s+|an\s+|some\s+|the\s+|new\s+)?(.+)$/i); return { X: m ? m[1] : '', title: t, sub: /grocer/i.test(t) ? 'groceries' : 'buy' }; },
     steps: (X, sub) => sub === 'groceries'
-      ? [['Check the fridge and pantry', 5], ['Write the list', 5], ['Shop or order online', 30], ['Put it all away', 10]]
+      ? [['Check the fridge and pantry', 5], ['Write the list, grouped by aisle', 5], ['Shop, or order online', 30], ['Put it all away', 10]]
       : [[`Decide exactly what you need${X ? ' (' + X + ')' : ''}: size, colour, budget`, 5], ['Compare 2 or 3 options', 10], ['Buy it', 5], ['Note when it arrives or when to pick it up', 2]] },
   { key: 'cook', label: 'House Work', est: 45, energy: 'med', imp: 1,
     test: /\b(cook|meal prep|make (?:dinner|lunch|breakfast|food)|bake|recipe)\b/i,
-    steps: () => [['Pick the recipe', 5], ['Check you have the ingredients', 5], ['Prep: wash, chop, measure', 15], ['Cook it', 20], ['Tidy as you go, then eat', 5]] },
+    steps: (X, sub, t) => has(t, /meal prep/) ? [['Pick 2 or 3 meals for the week', 5], ['Write the grocery list', 5], ['Cook the base: grains, protein, veg', 40], ['Portion into containers', 10], ['Label and put them in the fridge', 5]]
+      : [['Pick the recipe', 5], ['Check you have the ingredients', 5], ['Prep: wash, chop, measure', 15], ['Cook it', 20], ['Tidy as you go, then eat', 5]] },
   { key: 'errand', label: 'Errands', est: 30, energy: 'med', imp: 2,
     test: /\b(return|drop off|drop-off|post office|mail|ship|package|parcel|pick up|pickup|bank|pharmacy|refill|prescription|dry clean)\b/i,
-    steps: () => [['Gather the thing, plus any receipt or ID', 5], ['Check the opening hours', 2], ['Go. Bundle another errand on the way if it’s easy.', 20], ['Done. Put any receipt somewhere safe.', 2]] },
+    steps: (X, sub, t) => {
+      if (has(t, /return/)) return [['Find the item and the receipt or order number', 3], ['Check the return policy and deadline', 3], ['Print or save the return label if needed', 5], ['Drop it off', 15], ['Keep the drop-off receipt until the refund lands', 1]];
+      if (has(t, /pick ?up|pickup|prescription|refill|pharmacy/)) return [['Check it’s ready (app, email or call)', 2], ['Check the opening hours', 1], ['Bring your ID or order number', 1], ['Go pick it up', 20]];
+      if (has(t, /mail|ship|post|package|parcel/)) return [['Pack it and write the address', 10], ['Go to the post office or drop box', 15], ['Keep the tracking number', 1]];
+      return [['Gather what you need to bring, plus any receipt or ID', 5], ['Check the opening hours', 2], ['Go. Bundle another errand on the way if it’s easy.', 20], ['Done. Put any receipt somewhere safe.', 2]];
+    } },
   { key: 'meeting', label: 'Work', est: 20, energy: 'med', imp: 2,
     test: /\b(meeting|prep for|prepare for|1:1|one on one|agenda|standup|check-in with)\b/i,
     steps: () => [['Reread the invite or last notes', 5], ['Write the goal of the meeting in one sentence', 3], ['List 3 points or questions', 7], ['Open the links and files you’ll need', 5]] },
   { key: 'write', label: 'Work', est: 60, energy: 'high', imp: 2,
-    test: /^(write|draft|finish|edit|proofread|outline|revise|rewrite)\b|\b(essay|report|blog|article|proposal|newsletter|caption|captions|brief|deck|slides|presentation|copy|script|bio|press release)\b/i,
-    steps: () => [['Open a blank doc and give it a title', 2], ['Brain-dump bullet points, no sentences yet', 5], ['Put the bullets in order', 5], ['Write a messy first draft of one section', 15], ['Draft the next section', 15], ['Read it once and fix the obvious stuff', 10]] },
+    test: /^(write|draft|finish|edit|proofread|outline|revise|rewrite|create|design|make)\b|\b(essay|report|blog|article|proposal|newsletter|caption|captions|brief|deck|slides|presentation|copy|script|bio|press release|post|campaign|content calendar)\b/i,
+    steps: (X, sub, t) => {
+      if (has(t, /deck|slides|presentation/)) return [['Write the one main message in a sentence', 3], ['List 5 to 7 slide titles', 5], ['Fill each slide with 1 to 3 bullets', 20], ['Add visuals or charts', 15], ['Practise it once out loud', 10]];
+      if (has(t, /caption|post\b|instagram|tiktok|reel/)) return [['Decide the goal of the post in one line', 2], ['Write 3 hook options', 5], ['Pick one and write the caption', 10], ['Pick or make the visual', 10], ['Schedule it or post it', 3]];
+      if (has(t, /newsletter|campaign|email blast/)) return [['Write the one thing readers should do', 3], ['Draft the subject line, 3 options', 5], ['Write the body: hook, value, call to action', 20], ['Add images and links', 10], ['Send yourself a test, then schedule', 5]];
+      if (has(t, /proofread|edit|revise/)) return [['Read it once without fixing anything', 10], ['Fix the big things: order and missing parts', 15], ['Fix the small things: typos and wording', 10], ['Save the final version', 1]];
+      return [['Open a doc and write the title', 2], ['Brain-dump bullet points, no sentences yet', 5], ['Put the bullets in order', 5], ['Draft the first section, messy is fine', 15], ['Draft the rest', 15], ['Read it once and fix the obvious stuff', 10]];
+    } },
   { key: 'study', label: 'Learning', est: 30, energy: 'med', imp: 2,
-    test: /\b(study|read|course|learn|homework|practice|review notes|lesson|chapter|module|lecture|webinar|tutorial)\b/i,
-    steps: () => [['Set up a quiet spot and open the material', 2], ['Focus on just one part for 10 minutes', 10], ['Write 3 things you learned', 5], ['Quick recap: what’s next time?', 3]] },
-  { key: 'move', label: 'Self-care', est: 35, energy: 'high', imp: 1,
-    test: /\b(workout|work out|gym|run|walk|yoga|stretch|exercise|pilates|swim|bike|hike|dance class)\b/i,
-    steps: () => [['Put on your shoes or workout clothes', 3], ['Warm up', 5], ['Do the main part', 20], ['Cool down and stretch', 5]] },
+    test: /\b(study|read|course|learn|homework|practice|review notes|lesson|chapter|module|lecture|webinar|tutorial|exam|quiz)\b/i,
+    steps: (X, sub, t) => has(t, /exam|quiz|test/) ? [['List the topics that will be covered', 5], ['Pick the one you know least', 2], ['Study it for 20 minutes', 20], ['Test yourself: 5 quick questions', 10], ['Plan the next topic', 2]]
+      : [['Set up a quiet spot and open the material', 2], ['Focus on just one part for 10 minutes', 10], ['Write down 3 things you learned', 5], ['Note where to pick up next time', 2]] },
+  { key: 'move', label: 'Self-care', est: 30, energy: 'high', imp: 1,
+    test: /\b(workout|work out|gym|run|walk|yoga|stretch|exercise|pilates|swim|bike|hike|dance class|meditate|nap|rest)\b/i,
+    steps: (X, sub, t) => has(t, /walk/) ? [['Put on shoes and grab your keys', 2], ['Walk for 10 minutes, any direction', 10], ['Turn around and come back', 10]]
+      : has(t, /meditate|nap|rest/) ? [['Find a quiet spot and silence your phone', 2], ['Set a timer', 1], ['Rest or breathe until it rings', 15]]
+      : [['Put on your shoes or workout clothes', 3], ['Warm up', 5], ['Do the main part', 20], ['Cool down and stretch', 5], ['Drink some water', 1]] },
   { key: 'plan', label: 'Plans & Events', est: 45, energy: 'med', imp: 2,
-    test: /\b(party|trip|vacation|holiday|birthday|wedding|shower|celebration|event|dinner party|reunion|getaway)\b/i,
-    steps: () => [['Write the basics: who, when, where, budget', 10], ['Pick a date', 5], ['Book the main thing or send the invites', 15], ['Make a checklist for the rest', 10]] },
+    test: /\b(party|trip|vacation|holiday|birthday|wedding|shower|celebration|event|dinner party|reunion|getaway|travel)\b/i,
+    steps: (X, sub, t) => has(t, /trip|vacation|travel|getaway/) ? [['Write the basics: where, when, budget', 10], ['Book transport', 20], ['Book where you’ll stay', 20], ['Make a packing list', 10], ['Save confirmations in one place', 5]]
+      : [['Write the basics: who, when, where, budget', 10], ['Pick a date', 5], ['Book the place or send the invites', 15], ['Make a checklist for the rest', 10]] },
   { key: 'gift', label: 'Plans & Events', est: 30, energy: 'low', imp: 2,
     test: /\b(gift|present|card for)\b/i,
-    steps: () => [['List 3 things they love', 5], ['Pick one gift idea', 5], ['Buy or order it', 15], ['Wrap it or write the card', 10]] },
+    steps: () => [['List 3 things they love', 5], ['Pick one gift idea and set a budget', 5], ['Buy or order it', 15], ['Wrap it or write the card', 10]] },
   { key: 'fix', label: 'House Work', est: 45, energy: 'med', imp: 2,
-    test: /\b(fix|repair|replace|install|set up|setup|assemble|hang)\b/i,
+    test: /\b(fix|repair|replace|install|set up|setup|assemble|hang|update)\b/i,
     steps: () => [['Figure out exactly what needs doing', 5], ['Look up how (one good video or guide)', 10], ['Gather the tools or parts', 5], ['Do it', 20], ['Test it and tidy up', 5]] },
   { key: 'research', label: 'Research', est: 30, energy: 'med', imp: 2,
     test: /\b(research|look into|compare|find out|figure out|decide|choose|pick)\b/i,
@@ -163,6 +229,9 @@ function parse(raw, opts = {}) {
   rm(/\s#([\p{L}\d][\p{L}\d_-]*)/gu, (m, p) => { o.project = p.replace(/[-_]/g, ' '); });
   rm(/\s(!{1,3})(?=[\s,.]|$)/g, (m, b) => { o.imp = Math.min(3, b.length + 1); o.explicit.imp = 1; });
   rm(/\s(urgent|asap|a\.s\.a\.p\.?)(?=[\s,.!]|$)/gi, () => { o.imp = 3; o.explicit.imp = 1; });
+  const setAmt = v => { const n = parseFloat(String(v).replace(/,/g, '')); if (!(n > 0)) return false; o.amount = Math.round(n * 100) / 100; o.explicit.amount = 1; };
+  rm(/\s(?:for\s|of\s|is\s|costs?\s|about\s)?(?:CA?\$|\$)\s?(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?=[\s,;!?]|\.(?:\s|$)|$)/gi, (m, v) => setAmt(v));
+  rm(/\s(?:for\s|of\s)?(\d+(?:\.\d{1,2})?)\s?(?:dollars|bucks|cad)\b/gi, (m, v) => setAmt(v));
   rm(/\s(?:for\s|takes?\s|about\s|~)?(\d+(?:\.\d+)?)\s?(m|mins?|minutes?)\b/gi, (m, n) => { o.est = Math.round(+n); o.explicit.est = 1; });
   rm(/\s(?:for\s|takes?\s|about\s|~)?(\d+(?:\.\d+)?)\s?(h|hrs?|hours?)\b/gi, (m, n) => { o.est = Math.round(n * 60); o.explicit.est = 1; });
   rm(/\s(?:for\s|takes?\s|about\s)?(half an hour|an hour|a couple (?:of )?hours|a few minutes)\b/gi, (m, w) => { o.est = /half/i.test(w) ? 30 : /couple/i.test(w) ? 120 : /few/i.test(w) ? 10 : 60; o.explicit.est = 1; });
@@ -213,7 +282,7 @@ function parse(raw, opts = {}) {
   if (c.parse) { const r = c.parse(t); X = r.X || ''; sub = r.sub || ''; t = r.title || t; }
   else if (c.obj) { X = c.obj(t); if (c.title) t = c.title(t, X); }
   o.title = formatTitle(t, opts.titleCase || 'title');
-  o.cat = c.key; o.catLabel = c.label; o.obj = X; o.sub = sub;
+  o.cat = c.key; o.catLabel = c.label; o.money = !!c.money; o.obj = X; o.sub = sub;
   if (!o.est) o.est = c.est;
   if (!o.imp) o.imp = c.imp;
   o.energy = c.energy;
@@ -227,7 +296,7 @@ function steps(task, templates) {
   let st;
   const mine = templates && templates[c.key !== 'other' ? c.key : 'other'];
   if (mine && mine.length) { st = mine.map(s => [String(s.t).replace(/\{X\}/g, X ? capWords(X) : 'it'), +s.m || 5]); }
-  else if (c.steps) st = c.steps(X, task.sub);
+  else if (c.steps) st = c.steps(X, task.sub, String(task.title || '').toLowerCase());
   else st = genericSteps(+task.est || 30);
   // stretch to fit a longer task
   const want = +task.est || 0, sum = st.reduce((a, s) => a + s[1], 0);
@@ -251,7 +320,9 @@ function describe(p, fmtDate, fmtTime) {
   if (p.due) bits.push(fmtDate(p.due) + (p.time ? ' ' + fmtTime(p.time) : ''));
   else if (p.time) bits.push('Today ' + fmtTime(p.time));
   bits.push('~' + (p.est >= 60 && p.est % 60 === 0 ? p.est / 60 + ' h' : p.est + ' min'));
-  if (p.project || p.catLabel) bits.push(p.project || p.catLabel);
+  if (p.amount) bits.push('$' + p.amount.toFixed(2));
+  if (p.catLabel) bits.push(p.catLabel);
+  if (p.project) bits.push('#' + p.project);
   if (p.imp === 3) bits.push('important');
   return bits;
 }

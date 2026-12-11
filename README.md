@@ -8,6 +8,8 @@ An ADHD-friendly planner journal. It's a website that anyone can add to their ph
 - **Tiny steps, no AI needed:** the app recognises about 20 kinds of task (bills, emails, calls, bookings, job applications, interviews, paperwork, laundry, cleaning, groceries, errands, writing, studying, workouts, plans, gifts, repairs, research…) and uses a step template made for each one, stretched to fit how long the task takes. Edit a task's steps the way you like and tap **Save as my template**: similar tasks use your steps from then on.
 - **Optional Claude:** with Claude switched on (see below), Claude writes the steps and can re-rank the whole list.
 - **Focus sprints, "Not now", and "I'm stuck"** to get moving when it's hard.
+- **Money tracker** on the Today page: bills ask for their amount (or type it, like `pay hydro bill dec 20 $64`). Marking a bill paid logs it, and you can log any other spending in a couple of taps. An optional monthly budget shows how you're tracking.
+- **A daily affirmation** at the top of the Today page, with "Another one" if today's doesn't land.
 - **Calendar, Journal** (mood, little joys, reflection) and **reminders.**
 - **Break room:** a daily colouring page, memory match, word of the day, bubble wrap, and a one-minute breathing exercise.
 - **12 themes:** Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
@@ -58,7 +60,7 @@ Only signed-in users can call the function, and it builds its own prompts, so yo
 - `parse.js`: the built-in brain that tidies brain-dumps and writes step templates (no AI)
 - `games.js`: the Break room
 - `config.js`: Supabase URL and key, and the Claude switch
-- `supabase/schema.sql`: database tables and access rules
+- `supabase/schema.sql`: database tables (tasks, journal, settings, money) and access rules
 - `supabase/functions/little-steps-ai/`: optional Claude helper
 - `manifest.webmanifest`, `sw.js`, icons: make it installable and quick to open offline
 - `vendor/supabase.js`: Supabase's official library (v2.119.2)
