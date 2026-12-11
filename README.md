@@ -9,7 +9,7 @@ An ADHD-friendly planner journal. It's a website that anyone can add to their ph
 - **Optional Claude:** with Claude switched on (see below), Claude writes the steps and can re-rank the whole list.
 - **Focus sprints, "Not now", and "I'm stuck"** to get moving when it's hard.
 - **Money tracker** on the Today page: bills ask for their amount (or type it, like `pay hydro bill dec 20 $64`). Marking a bill paid logs it, and you can log any other spending in a couple of taps. An optional monthly budget shows how you're tracking.
-- **A daily affirmation** at the top of the Today page, with "Another one" if today's doesn't land.
+- **Quote of the day** at the top of the Today page: 365 quotes, one for each day of the year, the same for everyone on a given date. To refresh for a new year, replace the list in `quotes.js`.
 - **Calendar, Journal** (mood, little joys, reflection) and **reminders.**
 - **Break room:** a daily colouring page, memory match, word of the day, bubble wrap, and a one-minute breathing exercise.
 - **12 themes:** Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
@@ -57,6 +57,7 @@ Only signed-in users can call the function, and it builds its own prompts, so yo
 ## Files
 - `index.html`: page layout and styles
 - `app.js`: the planner (tasks, priority, calendar, journal, reminders, accounts)
+- `quotes.js`: the 365 daily quotes
 - `parse.js`: the built-in brain that tidies brain-dumps and writes step templates (no AI)
 - `games.js`: the Break room
 - `config.js`: Supabase URL and key, and the Claude switch

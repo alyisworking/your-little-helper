@@ -378,11 +378,11 @@ function renderMoney() {
   <details class="spend"><summary>Log spending</summary><form data-form="spend" class="spf"><label class="cur"><span>$</span><input name="amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required aria-label="Amount"></label><input name="what" placeholder="What was it?" maxlength="60" aria-label="What was it"><select name="cat" aria-label="Category">${SPEND.map(c => `<option>${c}</option>`).join('')}</select><button class="btn pri">Add</button></form></details>
   ${entries.length ? `<ul class="mrec">${entries.slice(0, 5).map(e => `<li><span>${esc(e.label || e.cat)}<small>${esc(e.cat)} · ${esc(fmtDate(e.day).slice(5))}</small></span><b>${money$(e.amount)}</b><button class="btn ghost sm" data-a="delmoney" data-v="${esc(e.id)}" aria-label="Remove">✕</button></li>`).join('')}</ul>` : ''}`;
 }
-const AFFIRM = ['Small steps still move you forward.', 'You don\u2019t have to do it all today. Just the next tiny thing.', 'Done is better than perfect.', 'Your brain works differently, not wrongly.', 'Starting is the hardest part, and you can start small.', 'Rest is productive too.', 'You\u2019re allowed to take breaks without earning them.', 'Progress, not perfection.', 'Five minutes counts.', 'You\u2019ve handled hard days before. You can handle this one.', 'It\u2019s okay to ask for help.', 'Messy action beats perfect planning.', 'Every task you finish is proof you can.', 'Be as kind to yourself as you\u2019d be to a friend.', 'Your worth isn\u2019t measured by your to-do list.', 'One thing at a time is enough.', 'You can begin again at any moment today.', 'Forgetting something doesn\u2019t make you a failure. It makes you human.', 'Your pace is a valid pace.', 'Celebrate the tiny wins. They add up.', 'You\u2019re doing better than you think.', 'It doesn\u2019t have to feel easy to be worth doing.', 'Today, good enough is great.', 'You can do hard things, in small pieces.', 'Your ideas matter, even the scattered ones.', 'Curiosity is your superpower.', 'Give yourself credit for showing up.', 'Unfinished doesn\u2019t mean failed.', 'Breathe in. Breathe out. Pick one small thing.', 'You don\u2019t need motivation to start. Starting creates motivation.', 'Be proud of how far you\u2019ve come.', 'Some days the win is just getting through. That counts.', 'Your energy is allowed to change. Plan with it, not against it.', 'You are more than your productivity.', 'A little progress each day adds up to big results.', 'Mistakes are just information.', 'You bring something no one else does.', 'It\u2019s okay to change the plan.', 'Drink some water. Stretch. Then one tiny step.', 'Hard things get easier once they\u2019re smaller.', 'Your future self will thank you for this one small thing.', 'You\u2019re not behind. You\u2019re on your own timeline.', 'Gentle and steady still gets there.', 'Choose kindness, starting with yourself.', 'Focus on what you can do, not on everything.', 'Today is a fresh page.', 'You deserve the same patience you give others.', 'Little joys are worth noticing.', 'You\u2019ve got this, one tiny step at a time.', 'Noticing you\u2019re stuck is already a step forward.'];
-function affirmation() {
-  const T = today(); let i = LS.get('aff.' + T, null);
-  if (i == null) { let h = 0; for (const c of T) h = (h * 31 + c.charCodeAt(0)) >>> 0; i = h % AFFIRM.length; }
-  return { i, text: AFFIRM[i % AFFIRM.length] };
+// One quote per day of the year (quotes.js). The same date always shows the same quote; Jan 1 starts the list again.
+function quoteOfDay() {
+  const Q = window.LH_QUOTES || []; if (!Q.length) return null;
+  const d = new Date(), doy = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 864e5);
+  const q = Q[doy % Q.length]; return { text: q[0], by: q[1] };
 }
 
 // ---------------- render ----------------
@@ -404,7 +404,7 @@ function greet() { const h = new Date().getHours(); return h < 5 ? 'Hello, night
 function renderToday() {
   const name = S.user && S.user.user_metadata && S.user.user_metadata.name;
   $('#hello').textContent = greet() + (name ? ', ' + name : '');
-  $('#affText').textContent = affirmation().text;
+  const qd = quoteOfDay(); $('#affText').textContent = qd ? `\u201C${qd.text}\u201D` : ''; $('#affBy').textContent = qd ? '\u2014 ' + qd.by : '';
   renderMoney();
   $('#helloDate').textContent = fmtDate(today());
   $('#enSeg').innerHTML = seg('energy', [['low', 'Low'], ['med', 'Okay'], ['high', 'High']], enToday());
@@ -764,7 +764,6 @@ document.addEventListener('click', e => {
     case 'deltpl': { const tp = { ...(S.set.templates || {}) }; delete tp[v]; S.set.templates = tp; saveSet(); renderSettings(); break; }
     case 'sTC': S.set.titleCase = v; saveSet(); renderSettings(); break;
     case 'game': openGame(v); break;
-    case 'affnext': { const cur = affirmation().i; let n = cur; while (n === cur) n = Math.floor(Math.random() * AFFIRM.length); LS.set('aff.' + today(), n); $('#affText').textContent = AFFIRM[n]; break; }
     case 'setamt': if (t) askAmount(t); break;
     case 'billpaid': if (t) { if (+t.amount > 0) complete(t, el); else askAmount(t, tt => complete(tt, el)); } break;
     case 'askskip': closeAsk(); break;

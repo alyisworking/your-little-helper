@@ -230,9 +230,11 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .wins ul{margin:8px 0 0;padding-left:20px}
 .empty{text-align:center;padding:30px 10px}
 .empty h2{font-size:28px;margin-bottom:6px}
-.aff{display:flex;align-items:center;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:6px 0 2px;box-shadow:0 6px 20px -16px #0006}
+.aff{margin-left:0;margin-right:0;display:flex;align-items:flex-start;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:6px 0 2px;box-shadow:0 6px 20px -16px #0006}
 .aff .ico{color:var(--c3);width:20px;height:20px}
-.aff p{margin:0;flex:1;font-weight:700;font-size:16px;line-height:1.4}
+.aff>div{flex:1}
+.aff blockquote{margin:0;font-weight:700;font-size:16.5px;line-height:1.4}
+.aff figcaption{color:var(--mute);font-size:13.5px;margin-top:2px}
 .mst{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .mst div{background:var(--soft);border-radius:12px;padding:10px 12px}
 .mst small{display:block;color:var(--mute);font-size:12.5px;font-weight:600}
@@ -265,7 +267,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 @media(max-width:900px){.today{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="view" id="v-today" aria-label="Today">
-  <div class="aff"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><p id="affText"></p><button class="btn ghost sm" data-a="affnext">Another one</button></div>
+  <figure class="aff"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><div><blockquote id="affText"></blockquote><figcaption id="affBy"></figcaption></div></figure>
   <div class="vh"><h1 id="hello">Hello</h1><span class="mute" id="helloDate"></span></div>
   <div class="today">
     <div id="oneBox"></div>
@@ -465,6 +467,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
+<script src="quotes.js"></script>
 <script src="parse.js"></script>
 <script src="games.js"></script>
 <script src="app.js"></script>
