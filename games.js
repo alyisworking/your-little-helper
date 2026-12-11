@@ -1,4 +1,4 @@
-// Little Steps — Break room. Five tiny, low-pressure breaks. No scores to chase, no timers to fail.
+// Your Little Helper — Break room. Five tiny, low-pressure breaks. No scores to chase, no timers to fail.
 (() => {
 'use strict';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -103,7 +103,7 @@ function colouring(el, ctx) {
     if (g.dataset.g === 'clear') { fills = {}; LS.set('cfill.' + seed, fills); draw(); }
     if (g.dataset.g === 'save') {
       const svg = el.querySelector('svg').outerHTML.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200"');
-      const img = new Image(); img.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 1200; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 1200); x.drawImage(img, 0, 0); cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `little-steps-colouring-${day}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); ctx.toast('Saved your picture.'); }); };
+      const img = new Image(); img.onload = () => { const cv = document.createElement('canvas'); cv.width = cv.height = 1200; const x = cv.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 1200, 1200); x.drawImage(img, 0, 0); cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `little-helper-colouring-${day}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); ctx.toast('Saved your picture.'); }); };
       img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
     }
   };

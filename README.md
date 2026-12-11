@@ -1,15 +1,16 @@
-# Little Steps
+# Your Little Helper
 
 An ADHD-friendly planner journal. It's a website that anyone can add to their phone's home screen or computer dock, where it works like an app. No app store needed.
 
 - **Today:** one task at a time, with only its next tiny step showing, plus a quick energy and time check-in.
-- **Brain-dump box:** type tasks the way you'd say them (`email landlord tomorrow 3pm !!`, `pay bill fri 20m #home`). Dates, times, length, importance and project are picked out for you.
+- **Brain-dump box:** type tasks the way you'd say them. `pay bill for telus on friday, dec 16` becomes **Pay Telus Bill**, due Wed, Dec 16, about 10 minutes, filed under Bills & money, with a heads-up that Dec 16 is a Wednesday. A live preview shows what will be added before you press Enter.
 - **Automatic priority:** tasks sort themselves into Do now, Up next, Soon and Whenever, and each one shows why.
-- **Tiny steps:** every task is broken into steps of 15 minutes or less. With Claude switched on (optional, see below), Claude writes the steps and can re-rank the whole list.
+- **Tiny steps, no AI needed:** the app recognises about 20 kinds of task (bills, emails, calls, bookings, job applications, interviews, paperwork, laundry, cleaning, groceries, errands, writing, studying, workouts, plans, gifts, repairs, research…) and uses a step template made for each one, stretched to fit how long the task takes. Edit a task's steps the way you like and tap **Save as my template**: similar tasks use your steps from then on.
+- **Optional Claude:** with Claude switched on (see below), Claude writes the steps and can re-rank the whole list.
 - **Focus sprints, "Not now", and "I'm stuck"** to get moving when it's hard.
 - **Calendar, Journal** (mood, little joys, reflection) and **reminders.**
 - **Break room:** a daily colouring page, memory match, word of the day, bubble wrap, and a one-minute breathing exercise.
-- **Themes:** Scrapbook, Pastel grid, Kraft & gold, Matcha, Night desk.
+- **12 themes:** Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
 - **Accounts:** email and password. Each person's journal is private to them and syncs across their devices.
 
 It runs on two free services: **Supabase** (database and logins) and **GitHub Pages** (hosting).
@@ -19,7 +20,7 @@ It runs on two free services: **Supabase** (database and logins) and **GitHub Pa
 ## Setup
 
 ### 1. Database (Supabase): already done by Claude
-The project is `little-steps` in the "alyisworking projects" organization. `config.js` already has its URL and publishable key. Both are safe to publish, because the row-level security rules in `supabase/schema.sql` protect each person's data.
+The project is `little-steps` in the "alyisworking projects" organization, and the tables and access rules from `supabase/schema.sql` are already in place. `config.js` already has its URL and publishable key. Both are safe to publish, because the row-level security rules in `supabase/schema.sql` protect each person's data.
 
 Two settings to check in the Supabase dashboard:
 1. **Authentication > URL Configuration:** set **Site URL** to `https://alyisworking.github.io/your-little-helper/` and add the same address under **Redirect URLs**. Otherwise password-reset links go to `localhost`.
@@ -36,7 +37,7 @@ Two settings to check in the Supabase dashboard:
 - **Computer:** click the install icon in the address bar, or **Install the app** in the sidebar.
 
 ### 4. Optional: let Claude write steps and judge priority
-Without this, the app uses its own built-in rules and simple starter steps. To switch Claude on:
+Without this, the app uses its own built-in rules and step templates (see `parse.js`). To switch Claude on:
 1. Get an API key at https://console.anthropic.com (billed per use; breaking down a task costs a fraction of a cent).
 2. In Supabase, go to **Edge Functions > Secrets** and add `ANTHROPIC_API_KEY` with your key.
 3. Deploy the function in `supabase/functions/little-steps-ai/` (Claude can do this for you through the Supabase connector).
@@ -46,6 +47,7 @@ Only signed-in users can call the function, and it builds its own prompts, so yo
 
 ## Good to know
 - **Reminders** pop up while the app is open, including when it's in the background on a computer. Phones may pause web apps that are fully closed, so the morning check-in shows the next time you open the app.
+- **Title style:** in Themes & settings, choose Pay Telus Bill, Pay Telus bill, or keep exactly what you typed. The original wording is always kept on the task.
 - **Without an account:** "Try it without an account" saves on that one device only. When you later sign in, the app offers to move those tasks into your account.
 - **Forgotten passwords:** the sign-in screen has "Forgot password?". You can also manage people in Supabase under **Authentication > Users**.
 - **Free plan:** 500 MB of database is plenty. Supabase pauses free projects after a week with no visits. Un-pause from the dashboard.
@@ -53,6 +55,7 @@ Only signed-in users can call the function, and it builds its own prompts, so yo
 ## Files
 - `index.html`: page layout and styles
 - `app.js`: the planner (tasks, priority, calendar, journal, reminders, accounts)
+- `parse.js`: the built-in brain that tidies brain-dumps and writes step templates (no AI)
 - `games.js`: the Break room
 - `config.js`: Supabase URL and key, and the Claude switch
 - `supabase/schema.sql`: database tables and access rules

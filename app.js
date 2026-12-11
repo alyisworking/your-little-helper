@@ -1,4 +1,4 @@
-// Little Steps — app logic. Saves to Supabase when config.js is filled in and the person is signed in,
+// Your Little Helper — app logic. Saves to Supabase when config.js is filled in and the person is signed in,
 // otherwise to this device (localStorage).
 (() => {
 'use strict';
@@ -26,10 +26,10 @@ const LS = {
 const CFG = window.LITTLE_STEPS_CONFIG || {};
 const sb = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(CFG.url, CFG.key) : null;
 
-const DEF = { skin: 'scrapbook', todayN: 3, sprint: 10, remind: 15, autoBreak: true, useAI: true, breakAfter: true, nudges: true, morning: '09:00', evening: '20:30', energy: '', energyDate: '', avail: 0, availDate: '' };
+const DEF = { titleCase: 'title', autoProject: true, templates: {}, skin: 'scrapbook', todayN: 3, sprint: 10, remind: 15, autoBreak: true, useAI: true, breakAfter: true, nudges: true, morning: '09:00', evening: '20:30', energy: '', energyDate: '', avail: 0, availDate: '' };
 const S = { tasks: {}, set: { ...DEF }, mode: 'boot', user: null, view: 'today', cal: '', calSel: today(), jDate: today(), j: null, jOk: false, stuck: false, stuckWhy: '', openId: null, focusId: null, q: '', pf: '', showDone: false, busy: {}, aiSorting: false, game: null, gameStop: null };
 const B = { now: { l: 'Do now', d: 'due soon or matters most', c: 'var(--acc)' }, next: { l: 'Up next', d: 'the next day or two', c: 'var(--acc2)' }, week: { l: 'Soon', d: 'this week-ish', c: 'var(--c3)' }, later: { l: 'Whenever', d: 'no rush, good-day tasks', c: 'var(--mute)' } };
-const SKINS = [['scrapbook', 'Scrapbook', '#f9d3e1', '#fffbf8', '#d4243d'], ['pastel', 'Pastel grid', '#f1edfb', '#ffffff', '#7253d3'], ['kraft', 'Kraft & gold', '#ece2cf', '#fcf9f2', '#a8741f'], ['matcha', 'Matcha', '#e4eddb', '#fbfdf7', '#4a7d2b'], ['night', 'Night desk', '#14131d', '#1f1d2c', '#ff8fb3']];
+const SKINS = [['scrapbook', 'Scrapbook', '#f9d3e1', '#fffbf8', '#d4243d'], ['bloom', 'Cherry bloom', '#fde8ef', '#fffcfd', '#c03a72'], ['peach', 'Peach sorbet', '#ffe2d2', '#fffaf6', '#d9553a'], ['lemon', 'Lemon gingham', '#fff4c2', '#fffdf3', '#2c5fc4'], ['matcha', 'Matcha', '#e4eddb', '#fbfdf7', '#4a7d2b'], ['ocean', 'Ocean', '#d9ecf4', '#fbfeff', '#0a7ca3'], ['pastel', 'Pastel grid', '#f1edfb', '#ffffff', '#7253d3'], ['kraft', 'Kraft & gold', '#ece2cf', '#fcf9f2', '#a8741f'], ['minimal', 'Clean & simple', '#f3f3f1', '#ffffff', '#161616'], ['night', 'Night desk', '#14131d', '#1f1d2c', '#ff8fb3'], ['forest', 'Forest night', '#111d17', '#1a2a22', '#7ccf8c'], ['cocoa', 'Cocoa', '#1d1511', '#2a201a', '#eaa27c']];
 const STUCK = [
   ['overwhelmed', 'I feel overwhelmed', 'Shrink it. Forget the whole task. Only the next tiny step is on screen now. Do just that one.'],
   ['start', 'I don’t know where to start', 'Let’s break it into tiny steps so the first one takes under five minutes.'],
@@ -222,42 +222,17 @@ function fmtDue(t) {
   return { txt: x, cls: d < 0 ? 'late' : d === 0 ? 'tod' : '' };
 }
 
-// ---------------- quick-add parsing ----------------
-function futureDate(m, d) { const T = today(); const y = new Date().getFullYear(); let s = ymd(new Date(y, m, d)); if (s < T) s = ymd(new Date(y + 1, m, d)); return s; }
-function parseQuick(raw) {
-  let s = ' ' + raw.trim() + ' '; const o = {}, T = today();
-  const rm = (re, fn) => { s = s.replace(re, (...a) => { fn(...a); return ' '; }); };
-  rm(/\s#([\w-]+)/g, (m, p) => o.project = p.replace(/-/g, ' '));
-  rm(/\s(!{1,3})(?=\s)/g, (m, b) => o.imp = Math.min(3, b.length + 1));
-  rm(/\s~?(\d+)\s?(m|min|mins|minutes)\b/i, (m, n) => o.est = +n);
-  rm(/\s~?(\d+(?:\.\d+)?)\s?(h|hr|hrs|hour|hours)\b/i, (m, n) => o.est = Math.round(n * 60));
-  rm(/\s(?:at\s)?(\d{1,2})(?::(\d{2}))?\s?(am|pm)\b/i, (m, h, mi, ap) => { h = (+h % 12) + (ap.toLowerCase() === 'pm' ? 12 : 0); o.time = pad(h) + ':' + (mi || '00'); });
-  rm(/\sat\s(\d{1,2}):(\d{2})\b/i, (m, h, mi) => o.time = pad(+h) + ':' + mi);
-  rm(/\s(?:at\s)?noon\b/i, () => o.time = '12:00');
-  rm(/\s(?:by\s|due\s)?(today|tonight)\b/i, (m, w) => { o.due = T; if (w.toLowerCase() === 'tonight' && !o.time) o.time = '19:00'; });
-  rm(/\s(?:by\s|due\s)?(tomorrow|tmrw|tmr)\b/i, () => o.due = addDays(T, 1));
-  rm(/\snext week\b/i, () => o.due = addDays(T, 7));
-  rm(/\sin (\d+) days?\b/i, (m, n) => o.due = addDays(T, +n));
-  const days = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-  rm(/\s(?:on\s|by\s|due\s)?(sun|mon|tues|tue|wed|thurs|thur|thu|fri|sat)(?:day|nesday|rsday|sday|urday)?\b/i, (m, d) => { const i = days.indexOf(d.slice(0, 3).toLowerCase()); o.due = addDays(T, (i - new Date().getDay() + 7) % 7); });
-  const mon = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  rm(/\s(?:on\s|by\s|due\s)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s(\d{1,2})(?:st|nd|rd|th)?\b/i, (m, mo, d) => o.due = futureDate(mon.indexOf(mo.slice(0, 3).toLowerCase()), +d));
-  rm(/\s(?:on\s|by\s|due\s)?(\d{1,2})\/(\d{1,2})\b/, (m, mo, d) => o.due = futureDate(+mo - 1, +d));
-  o.title = s.replace(/\s+/g, ' ').trim().replace(/\s(by|on|at|due)$/i, '') || raw.trim();
-  return o;
-}
-function localSteps(t) {
-  const ti = t.title.toLowerCase(), est = +t.est || 30; let st;
-  if (/^(email|e-mail|message|text|reply|write to|dm)\b/.test(ti)) st = [['Find the thread or contact', 2], ['Jot 3 bullet points of what to say', 5], ['Write it out, messy is fine', 10], ['Read it once, then send', 3]];
-  else if (/^(call|phone|book|schedule)\b/.test(ti)) st = [['Find the number or link', 2], ['Write down what you need to ask', 5], ['Make the call or booking', 10], ['Note what you agreed to', 3]];
-  else if (/(clean|tidy|laundry|dishes|organi[sz]e)/.test(ti)) st = [['Put on music and grab a bag or basket', 2], ['Clear just one surface', 10], ['Put away what you can see', 10], ['Take a breather, then one more spot', 10]];
-  else {
-    st = [['Open what you need and get set up', 3], ['Write one sentence about what “done” looks like', 3]];
-    let r = Math.max(est - 11, 10), i = 1;
-    while (r > 0 && st.length < 7) { const m = Math.min(15, r); st.push([i === 1 ? 'Do the first rough piece' : `Keep going, piece ${i}`, m]); r -= m; i++; }
-    st.push(['Quick check, then mark it done', 5]);
-  }
-  return st.map(([x, m]) => ({ id: newId(), t: x, m, done: false }));
+// ---------------- quick-add parsing (parse.js, no AI) ----------------
+const parseQuick = raw => window.Brain.parse(raw, { titleCase: S.set.titleCase || 'title' });
+const localSteps = t => window.Brain.steps(t, S.set.templates || {}).map(x => ({ id: newId(), t: x.t, m: x.m, done: false }));
+function preview() {
+  const box = $('#qaPrev'), raw = $('#qaIn').value.trim();
+  if (!raw) { box.hidden = true; return; }
+  const p = parseQuick(raw), v = id => $(id).value;
+  if (v('#qaDue')) p.due = v('#qaDue'); if (v('#qaTime')) p.time = v('#qaTime'); if (v('#qaEst')) p.est = +v('#qaEst'); if (v('#qaProj')) p.project = v('#qaProj');
+  if (!p.project && S.set.autoProject === false) p.catLabel = '';
+  box.hidden = false;
+  box.innerHTML = `<span class="mute">Will add</span> <b>${esc(p.title)}</b>${window.Brain.describe(p, fmtDate, fmtTime).map(x => `<span class="pc">${esc(x)}</span>`).join('')}${p.notes.length ? `<span class="pn">${esc(p.notes.join(' '))}</span>` : ''}`;
 }
 
 // ---------------- Claude (optional, through the Supabase edge function) ----------------
@@ -306,7 +281,10 @@ async function aiSort() {
 
 // ---------------- add / complete ----------------
 function addTask(o) {
-  const t = { id: newId(), title: o.title.slice(0, 200), notes: '', due: o.due || '', time: o.time || '', est: o.est || 30, imp: o.imp || 2, energy: o.energy || 'med', project: o.project || '', steps: [], done: false, doneAt: 0, created: Date.now(), remind: o.remind ?? (+S.set.remind), notified: false, estSet: !!o.est, impSet: !!o.imp, enSet: !!o.energy };
+  const ex = o.explicit || {};
+  const t = { id: newId(), title: String(o.title || 'New task').slice(0, 200), raw: (o.raw || '').slice(0, 300), notes: '', due: o.due || '', time: o.time || '', est: o.est || 30, imp: o.imp || 2, energy: o.energy || 'med',
+    project: o.project || (S.set.autoProject !== false ? (o.catLabel || '') : ''), cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
+    steps: [], done: false, doneAt: 0, created: Date.now(), remind: o.remind ?? (+S.set.remind), notified: false, estSet: !!(ex.est || o.estSet), impSet: !!(ex.imp || o.impSet), enSet: !!o.enSet };
   saveTask(t);
   if (S.set.autoBreak) breakdown(t.id, true);
   return t;
@@ -479,13 +457,14 @@ function renderDrawer() {
   const b = t.done ? null : bucket(score(t).s); d.dataset.id = t.id;
   d.innerHTML = `<div class="dh">${b ? `<span class="pill" style="--bc:${B[b].c}">${B[b].l}</span>` : '<span class="pill">Done</span>'}<button class="btn ghost" data-a="close">Close</button></div>
   <label class="fl">Task<input data-f="title" value="${esc(t.title)}"></label>
+  ${t.raw && t.raw !== t.title ? `<p class="small mute" style="margin:-6px 0 0">You typed: “${esc(t.raw)}”</p>` : ''}
   <div class="g2"><label class="fl">Due<input type="date" data-f="due" value="${esc(t.due)}"></label><label class="fl">Time<input type="time" data-f="time" value="${esc(t.time)}"></label></div>
   <div class="g2"><label class="fl">Total minutes<input type="number" min="5" step="5" data-f="est" value="${+t.est || 30}"></label><label class="fl">Remind me<select data-f="remind">${remindOpts(t.remind)}</select></label></div>
   <div class="fl">How much it matters${seg('dimp', [[1, 'A little'], [2, 'Some'], [3, 'A lot']], t.imp || 2)}</div>
   <div class="fl">Energy it takes${seg('den', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']], t.energy || 'med')}</div>
   <label class="fl">Project<input data-f="project" list="projs" value="${esc(t.project)}"></label>
   <label class="fl">Notes<textarea data-f="notes" rows="3">${esc(t.notes)}</textarea></label>
-  <h3>Tiny steps</h3>
+  <div class="dh" style="margin-top:6px"><h3 style="margin:0">Tiny steps</h3>${(t.steps || []).length ? `<button class="btn ghost sm" data-a="savetpl">Save as my template</button>` : ''}</div>
   ${S.busy[t.id] ? '<p class="busy">Claude is breaking it down…</p>' : ''}
   ${(t.steps || []).map(s => `<div class="step${s.done ? ' is-done' : ''}" data-sid="${s.id}"><button class="chk s" data-a="stepchk" aria-pressed="${!!s.done}" aria-label="Step done"></button><input data-st="t" value="${esc(s.t)}" aria-label="Step"><input data-st="m" type="number" min="1" value="${+s.m || 5}" aria-label="Minutes"><button class="btn ghost sm" data-a="stepdel">Remove</button></div>`).join('')}
   <form class="stepf" data-form="step"><input name="st" placeholder="Add a step" aria-label="New step"><input name="m" type="number" min="1" value="10" aria-label="Minutes"><button class="btn">Add</button></form>
@@ -501,13 +480,15 @@ function renderSettings() {
   m.innerHTML = `<div class="dh"><h2>Themes &amp; settings</h2><button class="btn ghost" data-a="close">Close</button></div>
   <div class="set">
     <div><h3>Theme</h3><div class="sw">${SKINS.map(([k, l, bg, p, a]) => `<button data-a="skin" data-v="${k}" aria-pressed="${st.skin === k}"><div class="pv" style="background:${bg}"><b style="background:${p}"></b><i style="background:${a}"></i></div>${l}</button>`).join('')}</div></div>
+    <div><h3>Tidy my task titles</h3>${seg('sTC', [['title', 'Pay Telus Bill'], ['sentence', 'Pay Telus bill'], ['asis', 'Keep what I typed']], st.titleCase || 'title')}<label class="trow" style="margin-top:10px"><input type="checkbox" data-s="autoProject" ${st.autoProject !== false ? 'checked' : ''}> Sort new tasks into a project automatically (Bills &amp; money, Home, Job search…)</label></div>
+    <div><h3>My step templates</h3>${Object.keys(st.templates || {}).length ? Object.entries(st.templates).map(([k, v]) => `<div class="trow" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(window.Brain.labelFor(k) || 'Other tasks')}</b> <span class="mute small">${v.length} steps</span></span><button class="btn ghost sm" data-a="deltpl" data-v="${esc(k)}">Remove</button></div>`).join('') : '<p class="small mute" style="margin:0">None yet. Open a task, edit its steps the way you like, then tap “Save as my template”. Similar tasks will use your steps from then on.</p>'}</div>
     <div><h3>Today page shows</h3>${seg('sN', [[1, '1 thing at a time'], [3, '3 things'], [5, '5 things']], st.todayN)}</div>
     <div><h3>Focus sprint length</h3>${seg('sSp', [[5, '5 min'], [10, '10 min'], [15, '15 min'], [25, '25 min']], st.sprint)}<label class="trow" style="margin-top:10px"><input type="checkbox" data-s="breakAfter" ${st.breakAfter ? 'checked' : ''}> Suggest a break after each sprint</label></div>
     <div><h3>Default reminder for new tasks</h3><select data-s="remind">${remindOpts(st.remind)}</select><p class="small mute" style="margin:6px 0 0">Tasks without a time remind you at 9:00 am on the due day.</p></div>
     <div><h3>Gentle nudges</h3><div class="trow"><label class="trow"><input type="checkbox" data-s="nudges" ${st.nudges ? 'checked' : ''}> Morning check-in at</label><input type="time" data-s="morning" value="${esc(st.morning)}"><span>and journal reminder at</span><input type="time" data-s="evening" value="${esc(st.evening)}"></div></div>
     <div><h3>Tiny steps</h3><label class="trow"><input type="checkbox" data-s="autoBreak" ${st.autoBreak ? 'checked' : ''}> Break new tasks into tiny steps automatically</label>${CFG.ai && cloud() ? `<label class="trow" style="margin-top:8px"><input type="checkbox" data-s="useAI" ${st.useAI !== false ? 'checked' : ''}> Let Claude write the steps and judge priority</label>` : `<p class="small mute" style="margin:6px 0 0">${cloud() ? 'Claude isn’t switched on for this site yet, so simple starter steps are used. See the setup guide.' : 'Sign in to use Claude for steps and priority. Simple starter steps are used for now.'}</p>`}</div>
     <div><h3>Notifications</h3><p class="small" style="margin:0 0 8px">${np === 'granted' ? 'On. Reminders pop up while the app is open, even in the background.' : np === 'denied' ? 'Blocked in your browser settings. Reminders still show inside the app with a chime.' : np === 'unsupported' ? (isIOS && !standalone() ? 'On iPhone, add the app to your Home Screen first. Then notifications can be turned on.' : 'This browser can’t show notifications. Reminders show inside the app with a chime.') : 'Reminders show inside the app with a chime. Turn on pop-ups to see them in other tabs too.'}</p><div class="acts">${np === 'default' ? '<button class="btn pri" data-a="notif">Turn on notifications</button>' : ''}<button class="btn" data-a="notiftest">Send a test</button></div></div>
-    <div><h3>Install</h3><p class="small" style="margin:0 0 8px">${standalone() ? 'You’re using the installed app.' : deferredInstall ? 'Add Little Steps to your home screen or dock. It opens like an app.' : isIOS ? 'On iPhone or iPad: tap Share in Safari, then Add to Home Screen.' : 'Use your browser’s Install option (the icon in the address bar, or the menu) to add it like an app.'}</p>${deferredInstall && !standalone() ? '<button class="btn" data-a="install">Install the app</button>' : ''}</div>
+    <div><h3>Install</h3><p class="small" style="margin:0 0 8px">${standalone() ? 'You’re using the installed app.' : deferredInstall ? 'Add Your Little Helper to your home screen or dock. It opens like an app.' : isIOS ? 'On iPhone or iPad: tap Share in Safari, then Add to Home Screen.' : 'Use your browser’s Install option (the icon in the address bar, or the menu) to add it like an app.'}</p>${deferredInstall && !standalone() ? '<button class="btn" data-a="install">Install the app</button>' : ''}</div>
     <div><h3>Account</h3><p class="small" style="margin:0 0 8px">${cloud() ? `Signed in as <b>${esc(S.user.email)}</b>. Your journal is private to you and syncs across devices.` : sb ? 'Saved on this device only. Make an account to keep it safe and use it on every device.' : 'Saved on this device only.'}</p><div class="acts">${cloud() ? '<button class="btn" data-a="signout">Sign out</button>' : sb ? '<button class="btn pri" data-a="toauth">Sign in or create an account</button>' : ''}<button class="btn" data-a="copy">Copy my data</button></div></div>
   </div>`;
 }
@@ -592,7 +573,7 @@ function route() {
 }
 let deferredInstall = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; $$('.installBtn').forEach(b => b.hidden = false); });
-window.addEventListener('appinstalled', () => { deferredInstall = null; $$('.installBtn').forEach(b => b.hidden = true); toast('Installed. Find Little Steps with your other apps.'); });
+window.addEventListener('appinstalled', () => { deferredInstall = null; $$('.installBtn').forEach(b => b.hidden = true); toast('Installed. Find Your Little Helper with your other apps.'); });
 
 // ---------------- events ----------------
 window.addEventListener('hashchange', () => { if (S.mode !== 'boot') route(); });
@@ -603,10 +584,11 @@ document.addEventListener('submit', e => {
   if (f.id === 'qa') {
     const raw = $('#qaIn').value.trim(); if (!raw) return;
     const o = parseQuick(raw), v = id => $(id).value;
-    if (v('#qaDue')) o.due = v('#qaDue'); if (v('#qaTime')) o.time = v('#qaTime'); if (v('#qaEst')) o.est = +v('#qaEst'); if (v('#qaImp')) o.imp = +v('#qaImp'); if (v('#qaEn')) o.energy = v('#qaEn'); if (v('#qaProj')) o.project = v('#qaProj');
+    if (v('#qaDue')) o.due = v('#qaDue'); if (v('#qaTime')) o.time = v('#qaTime'); if (v('#qaEst')) { o.est = +v('#qaEst'); o.estSet = true; } if (v('#qaImp')) { o.imp = +v('#qaImp'); o.impSet = true; } if (v('#qaEn')) { o.energy = v('#qaEn'); o.enSet = true; } if (v('#qaProj')) o.project = v('#qaProj');
     const t = addTask(o);
-    $('#qaIn').value = ''; ['#qaDue', '#qaTime', '#qaEst', '#qaImp', '#qaEn', '#qaProj'].forEach(id => $(id).value = '');
-    toast(`Added to ${B[bucket(score(t).s)].l}${t.due ? ' · ' + fmtDue(t).txt : ''}`, { label: 'Undo', fn: () => delTask(t.id) });
+    if (o.notes && o.notes.length) toast(o.notes.join(' '), null, 7000);
+    $('#qaIn').value = ''; $('#qaPrev').hidden = true; ['#qaDue', '#qaTime', '#qaEst', '#qaImp', '#qaEn', '#qaProj'].forEach(id => $(id).value = '');
+    toast(`Added “${t.title}” to ${B[bucket(score(t).s)].l}${t.due ? ' · ' + fmtDue(t).txt : ''}`, { label: 'Undo', fn: () => delTask(t.id) });
     return;
   }
   if (f.dataset.form === 'step') { const t = S.tasks[S.openId]; const x = f.st.value.trim(); if (!t || !x) return; t.steps = [...(t.steps || []), { id: newId(), t: x.slice(0, 140), m: clampI(f.m.value, 1, 240, 10), done: false }]; saveTask(t); renderDrawer(); $('#drawer [name=st]').focus(); return; }
@@ -640,8 +622,8 @@ document.addEventListener('click', e => {
     case 'skin': S.set.skin = v; applySkin(v); saveSet(); renderSettings(); break;
     case 'sN': S.set.todayN = +v; saveSet(); renderSettings(); renderAll(); break;
     case 'sSp': S.set.sprint = +v; saveSet(); renderSettings(); renderAll(); break;
-    case 'notif': (async () => { try { await Notification.requestPermission(); } catch {} renderSettings(); if (Notification.permission === 'granted') notify('Little Steps', 'Notifications are on.'); })(); break;
-    case 'notiftest': notify('Little Steps', 'This is what a reminder looks like.', 'test'); break;
+    case 'notif': (async () => { try { await Notification.requestPermission(); } catch {} renderSettings(); if (Notification.permission === 'granted') notify('Your Little Helper', 'Notifications are on.'); })(); break;
+    case 'notiftest': notify('Your Little Helper', 'This is what a reminder looks like.', 'test'); break;
     case 'install': if (deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; $$('.installBtn').forEach(b => b.hidden = true); if (!$('#modal').hidden) renderSettings(); }); } else { $('#modal').hidden = false; $('#scrim').hidden = false; renderSettings(); } break;
     case 'copy': { const data = JSON.stringify({ tasks: Object.values(S.tasks), settings: S.set }, null, 2); navigator.clipboard.writeText(data).then(() => toast('Copied your data.'), () => toast('Couldn’t copy here.')); break; }
     case 'calprev': case 'calnext': { const [y, m] = S.cal.split('-').map(Number); S.cal = ymd(new Date(y, m - 1 + (a === 'calnext' ? 1 : -1), 1)).slice(0, 7); renderCal(); break; }
@@ -666,6 +648,9 @@ document.addEventListener('click', e => {
     case 'tmore': S.timer = { ...S.timer, end: Date.now() + 300000, ask: false, paused: null }; LS.set('timer', S.timer); drawTimer(); break;
     case 'tyes': { const tt = S.tasks[S.timer.id]; S.timer = null; LS.set('timer', null); drawTimer(); if (tt && !tt.done) stepDone(tt, el); else toast('Nice work.'); break; }
     case 'tbreak': { const tt = S.tasks[S.timer.id]; if (tt && !tt.done) stepDone(tt, el); S.timer = null; LS.set('timer', null); drawTimer(); location.hash = '#breaks'; setTimeout(randomGame, 50); break; }
+    case 'savetpl': if (t) { const k = t.cat || 'other'; S.set.templates = { ...(S.set.templates || {}), [k]: window.Brain.toTemplate(t) }; saveSet(); toast(`Saved. New “${window.Brain.labelFor(k) || 'other'}” tasks will use these steps.`); } break;
+    case 'deltpl': { const tp = { ...(S.set.templates || {}) }; delete tp[v]; S.set.templates = tp; saveSet(); renderSettings(); break; }
+    case 'sTC': S.set.titleCase = v; saveSet(); renderSettings(); break;
     case 'game': openGame(v); break;
     case 'randbreak': e.preventDefault(); if (location.hash !== '#breaks') location.hash = '#breaks'; setTimeout(randomGame, 30); break;
   }
@@ -682,8 +667,9 @@ document.addEventListener('change', e => {
   if (el.dataset.st) { const t = S.tasks[S.openId]; const s = t && (t.steps || []).find(x => x.id === el.closest('[data-sid]').dataset.sid); if (!s) return; if (el.dataset.st === 't') { if (el.value.trim()) s.t = el.value.trim(); else el.value = s.t; } else s.m = clampI(el.value, 1, 240, 5); saveTask(t); return; }
   if (el.dataset.s) { const k = el.dataset.s; S.set[k] = el.type === 'checkbox' ? el.checked : k === 'remind' ? +el.value : el.value; saveSet(); if (k === 'breakAfter') drawTimer(); return; }
   if (el.id === 'pf') { S.pf = el.value; renderAll(); }
+  if (el.closest && el.closest('#more')) preview();
 });
-document.addEventListener('input', e => { const el = e.target; if (el.dataset.j && S.j) { S.j[el.dataset.j] = el.value; saveJ(); } if (el.id === 'q') { S.q = el.value; renderAll(); } });
+document.addEventListener('input', e => { const el = e.target; if (el.id === 'qaIn' || (el.closest && el.closest('#more'))) preview(); if (el.dataset.j && S.j) { S.j[el.dataset.j] = el.value; saveJ(); } if (el.id === 'q') { S.q = el.value; renderAll(); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && (!$('#drawer').hidden || !$('#modal').hidden)) closeAll();
   if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#shell').hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); scrollTo({ top: 0 }); $('#qaIn').focus(); }

@@ -3,24 +3,31 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Little Steps</title>
+<title>Your Little Helper</title>
 <meta name="description" content="An ADHD-friendly planner journal: brain-dump tasks, get them sorted and broken into tiny steps, and take a quick break when you need one.">
 <meta name="theme-color" content="#d4243d">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Little Steps">
+<meta name="apple-mobile-web-app-title" content="Your Little Helper">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light;--f:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--r:16px}
+:root{color-scheme:light;--f:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--r:16px;--onacc:#fff}
 html[data-skin=scrapbook]{--bg:#f9d3e1;--paper:#fffbf8;--ink:#33192a;--mute:#86596b;--acc:#d4243d;--acc2:#3a68d1;--c3:#c98a0b;--soft:#fdebf2;--line:#f0cddb;--tape:#ffd166c0;--pat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Cg fill='%23d4243d' opacity='.14'%3E%3Cpath d='M18 7l2.6 5.4 6 .8-4.4 4.1 1.1 5.9L18 20.3l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z'/%3E%3Cpath d='M54 43l2.6 5.4 6 .8-4.4 4.1 1.1 5.9L54 56.3l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z'/%3E%3C/g%3E%3C/svg%3E");--ps:72px 72px}
 html[data-skin=pastel]{--bg:#f1edfb;--paper:#fff;--ink:#2b2650;--mute:#716a98;--acc:#7253d3;--acc2:#2f9e80;--c3:#d98b1a;--soft:#f3effd;--line:#e3dcf7;--tape:#f7b8d3c0;--pat:linear-gradient(#e6e0f7 1px,transparent 1px),linear-gradient(90deg,#e6e0f7 1px,transparent 1px);--ps:28px 28px}
 html[data-skin=kraft]{--bg:#ece2cf;--paper:#fcf9f2;--ink:#362b1f;--mute:#7f6c52;--acc:#a8741f;--acc2:#5d7350;--c3:#b5543a;--soft:#f5eee1;--line:#e2d5bd;--tape:#e9d6a9c0;--pat:radial-gradient(#d8c9ad 1.3px,transparent 1.6px);--ps:18px 18px}
 html[data-skin=matcha]{--bg:#e4eddb;--paper:#fbfdf7;--ink:#20301a;--mute:#62755a;--acc:#4a7d2b;--acc2:#d9764a;--c3:#b98b13;--soft:#eef4e6;--line:#d6e3c8;--tape:#f6c9a8c0;--pat:radial-gradient(#cfdcbe 1.6px,transparent 2px);--ps:24px 24px}
-html[data-skin=night]{color-scheme:dark;--bg:#14131d;--paper:#1f1d2c;--ink:#eeeaff;--mute:#a39cc6;--acc:#ff8fb3;--acc2:#7fd1ff;--c3:#ffd36e;--soft:#2a2740;--line:#353150;--tape:#ff8fb340;--pat:radial-gradient(#ffffff22 1px,transparent 1.4px),radial-gradient(#ffffff14 1px,transparent 1.4px);--ps:90px 90px,37px 37px}
+html[data-skin=night]{color-scheme:dark;--onacc:#24112a;--bg:#14131d;--paper:#1f1d2c;--ink:#eeeaff;--mute:#a39cc6;--acc:#ff8fb3;--acc2:#7fd1ff;--c3:#ffd36e;--soft:#2a2740;--line:#353150;--tape:#ff8fb340;--pat:radial-gradient(#ffffff22 1px,transparent 1.4px),radial-gradient(#ffffff14 1px,transparent 1.4px);--ps:90px 90px,37px 37px}
+html[data-skin=ocean]{--bg:#d9ecf4;--paper:#fbfeff;--ink:#0f2f3d;--mute:#4d7182;--acc:#0a7ca3;--acc2:#e46c4b;--c3:#c9901a;--soft:#eaf5f9;--line:#cde3ec;--tape:#9fd8e8c0;--pat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='24'%3E%3Cpath d='M0 12q15-10 30 0t30 0' fill='none' stroke='%230a7ca3' stroke-opacity='.13' stroke-width='2'/%3E%3C/svg%3E");--ps:60px 24px}
+html[data-skin=peach]{--bg:#ffe2d2;--paper:#fffaf6;--ink:#3d2218;--mute:#8a5f50;--acc:#d9553a;--acc2:#3f8a85;--c3:#c4900f;--soft:#fff0e7;--line:#f4d2c0;--tape:#ffd166c0;--pat:repeating-linear-gradient(45deg,#f9d1bd 0 2px,transparent 2px 18px);--ps:auto}
+html[data-skin=lemon]{--bg:#fff4c2;--paper:#fffdf3;--ink:#2b2812;--mute:#746c3d;--acc:#2c5fc4;--acc2:#d4472f;--c3:#2f8a50;--soft:#fff8d9;--line:#eee1a0;--tape:#a8c6ffc0;--pat:linear-gradient(90deg,#f7e99a80 50%,transparent 50%),linear-gradient(#f7e99a80 50%,transparent 50%);--ps:26px 26px}
+html[data-skin=bloom]{--bg:#fde8ef;--paper:#fffcfd;--ink:#3a1d2c;--mute:#8b6476;--acc:#c03a72;--acc2:#5e8f3c;--c3:#d48a1c;--soft:#fdf0f5;--line:#f3d6e2;--tape:#c9e4b4c0;--pat:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cg fill='%23c03a72' fill-opacity='.12'%3E%3Ccircle cx='20' cy='14' r='4'/%3E%3Ccircle cx='26' cy='20' r='4'/%3E%3Ccircle cx='20' cy='26' r='4'/%3E%3Ccircle cx='14' cy='20' r='4'/%3E%3Ccircle cx='60' cy='54' r='4'/%3E%3Ccircle cx='66' cy='60' r='4'/%3E%3Ccircle cx='60' cy='66' r='4'/%3E%3Ccircle cx='54' cy='60' r='4'/%3E%3C/g%3E%3C/svg%3E");--ps:80px 80px}
+html[data-skin=minimal]{--bg:#f3f3f1;--paper:#fff;--ink:#161616;--mute:#6a6a6a;--acc:#161616;--acc2:#2f6fdf;--c3:#c26a00;--soft:#f3f3f1;--line:#e3e3df;--tape:transparent;--pat:none;--ps:auto}
+html[data-skin=forest]{color-scheme:dark;--onacc:#0f2117;--bg:#111d17;--paper:#1a2a22;--ink:#e5f1e8;--mute:#9cb7a6;--acc:#7ccf8c;--acc2:#f0b36b;--c3:#ffd66e;--soft:#213529;--line:#2d4538;--tape:#7ccf8c40;--pat:radial-gradient(#ffffff16 1px,transparent 1.4px);--ps:30px 30px}
+html[data-skin=cocoa]{color-scheme:dark;--onacc:#2a160c;--bg:#1d1511;--paper:#2a201a;--ink:#f4e8dd;--mute:#bba493;--acc:#eaa27c;--acc2:#9cc8d9;--c3:#e8c66a;--soft:#34281f;--line:#46372c;--tape:#eaa27c40;--pat:radial-gradient(#ffffff12 1.2px,transparent 1.6px);--ps:22px 22px}
 *{box-sizing:border-box;min-width:0}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg) var(--pat);background-size:var(--ps);color:var(--ink);font:16px/1.55 var(--f);overflow-x:clip;min-height:100vh;min-height:100dvh}
@@ -29,7 +36,7 @@ button{font:inherit;color:inherit}
 a{color:var(--acc2)}
 .btn{font-weight:700;font-size:15px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:8px 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center;gap:8px;justify-content:center;transition:transform .08s}
 .btn:active{transform:scale(.97)}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .btn.dark{background:var(--ink);border-color:var(--ink);color:var(--paper)}
 .btn.ghost{border-color:transparent;background:transparent}
 .btn.sm{min-height:36px;padding:4px 12px;font-size:14px}
@@ -42,14 +49,14 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .card{background:var(--paper);border-radius:var(--r);padding:clamp(16px,2.4vw,24px);box-shadow:0 1px 2px #0000000d,0 12px 32px -18px #0000004d;position:relative;border:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 .tape::before{content:"";position:absolute;top:-10px;left:50%;width:88px;height:22px;transform:translateX(-50%) rotate(-3deg);background:var(--tape);border-radius:2px}
 .mute{color:var(--mute)}.small{font-size:14px}
-.pill{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 10px;border-radius:999px;color:#fff;background:var(--bc,var(--mute));white-space:nowrap}
+.pill{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 10px;border-radius:999px;color:var(--onacc);background:var(--bc,var(--mute));white-space:nowrap}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{border:1.5px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 14px;min-height:40px;cursor:pointer;font-weight:600;font-size:15px}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .chk{flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--mute);background:var(--paper);cursor:pointer;position:relative;padding:0}
 .chk:hover{border-color:var(--acc)}
 .chk[aria-pressed=true]{background:var(--acc);border-color:var(--acc)}
-.chk[aria-pressed=true]::after{content:"";position:absolute;left:8px;top:4px;width:7px;height:13px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.chk[aria-pressed=true]::after{content:"";position:absolute;left:8px;top:4px;width:7px;height:13px;border:solid var(--onacc);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .chk.s{width:24px;height:24px}.chk.s[aria-pressed=true]::after{left:6.5px;top:3px;width:6px;height:11px}
 .fl{display:flex;flex-direction:column;gap:5px;font-size:13.5px;font-weight:700;color:var(--mute)}
 .fl>*{color:var(--ink);font-weight:400}
@@ -66,6 +73,7 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
   <symbol id="i-journal" viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></symbol>
   <symbol id="i-break" viewBox="0 0 24 24"><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 2.5c-.8 1 .8 2 0 3.5M12 2.5c-.8 1 .8 2 0 3.5"/></symbol>
   <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M8.5 4H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-12A2.5 2.5 0 0 0 17 4h-1.5" fill="currentColor" stroke="none"/><rect x="8.5" y="2.5" width="7" height="4" rx="1.5" fill="currentColor" stroke="var(--paper)" stroke-width="1.5"/><path d="M8.5 13.2l2.3 2.3 4.7-4.7" stroke="var(--paper)" stroke-width="2.2" fill="none"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" fill="currentColor" stroke="none"/></symbol>
 </svg>
 
@@ -90,12 +98,12 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .linkbtn{background:none;border:0;padding:4px 0;color:var(--acc2);font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-size:14px}
 @media(max-width:860px){#auth{grid-template-columns:minmax(0,1fr)}.authcard{justify-self:stretch;max-width:none}.feat{grid-template-columns:minmax(0,1fr)}}
 </style>
-<div id="boot">Little Steps</div>
+<div id="boot">Your Little Helper</div>
 <section id="auth" hidden aria-label="Sign in">
   <div class="hero">
-    <div class="brand"><svg class="ico"><use href="#i-star"/></svg>Little Steps</div>
+    <div class="brand"><svg class="ico"><use href="#i-logo"/></svg>Your Little Helper</div>
     <h1>Big to-do list, <em>tiny next step.</em></h1>
-    <p>A planner journal made for ADHD brains. Brain-dump everything, and it figures out what matters now, breaks it into five-minute steps, and gives you a break when you need one.</p>
+    <p>A planner journal made for ADHD brains. Brain-dump everything the way you'd say it. It tidies each task, figures out what matters now, breaks it into five-minute steps, and gives you a break when you need one.</p>
     <ul class="feat">
       <li><svg class="ico"><use href="#i-today"/></svg>One thing at a time, sorted for you</li>
       <li><svg class="ico"><use href="#i-tasks"/></svg>Tasks broken into tiny steps</li>
@@ -112,12 +120,12 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 #shell[hidden]{display:none}
 .side{position:sticky;top:0;height:100vh;height:100dvh;background:var(--paper);border-right:1px solid var(--line);padding:22px 14px 18px;display:flex;flex-direction:column;gap:4px;overflow:auto}
 .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px;color:var(--acc);text-decoration:none;letter-spacing:-.02em}
-.brand .ico{width:26px;height:26px}
-.side .brand{padding:0 10px 18px}
+.brand .ico{width:28px;height:28px}
+.side .brand{padding:0 8px 18px;font-size:17.5px;white-space:nowrap}
 .nv{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;text-decoration:none;color:var(--ink);font-weight:600;min-height:44px;border:0;background:none;cursor:pointer;width:100%;text-align:left;font-size:16px}
 .nv:hover{background:var(--soft)}
 .nv[aria-current=page]{background:var(--ink);color:var(--paper)}
-.nv .n{margin-left:auto;font-size:12px;background:var(--acc);color:#fff;border-radius:999px;padding:1px 8px;font-weight:800}
+.nv .n{margin-left:auto;font-size:12px;background:var(--acc);color:var(--onacc);border-radius:999px;padding:1px 8px;font-weight:800}
 .nv[aria-current=page] .n{background:var(--acc)}
 .side .foot{margin-top:auto;display:grid;gap:4px;border-top:1px solid var(--line);padding-top:12px}
 .who{font-size:13px;color:var(--mute);padding:4px 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -131,6 +139,11 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .more{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px;max-width:1080px}
 .more[hidden]{display:none}
 .hint{font-size:13.5px;color:var(--mute);margin:8px 2px 0;max-width:1080px}
+.qprev{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:10px 2px 0;font-size:14.5px;max-width:1080px}
+.qprev[hidden]{display:none}
+.qprev b{font-size:15.5px}
+.qprev .pc{background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px;font-weight:600}
+.qprev .pn{flex-basis:100%;color:var(--acc);font-weight:600;font-size:13.5px}
 .hint b{color:var(--ink);font-weight:700}
 main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .view[hidden]{display:none}
@@ -144,33 +157,34 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
   .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:700;text-decoration:none;color:var(--mute);padding:6px 0;border-radius:10px;position:relative}
   .tabbar a[aria-current=page]{color:var(--acc)}
-  .tabbar .n{position:absolute;top:0;left:56%;font-size:10px;background:var(--acc);color:#fff;border-radius:999px;padding:0 5px}
+  .tabbar .n{position:absolute;top:0;left:56%;font-size:10px;background:var(--acc);color:var(--onacc);border-radius:999px;padding:0 5px}
   .hint{display:none}
 }
 @media(max-width:600px){.qa .btn.more-b{display:none}}
 </style>
 <div id="shell" hidden>
   <aside class="side" aria-label="Main navigation">
-    <a class="brand" href="#today"><svg class="ico"><use href="#i-star"/></svg>Little Steps</a>
+    <a class="brand" href="#today"><svg class="ico"><use href="#i-logo"/></svg>Your Little Helper</a>
     <a class="nv" href="#today" data-v="today"><svg class="ico"><use href="#i-today"/></svg>Today<span class="n nNow" hidden></span></a>
     <a class="nv" href="#tasks" data-v="tasks"><svg class="ico"><use href="#i-tasks"/></svg>Tasks</a>
     <a class="nv" href="#calendar" data-v="calendar"><svg class="ico"><use href="#i-cal"/></svg>Calendar</a>
     <a class="nv" href="#journal" data-v="journal"><svg class="ico"><use href="#i-journal"/></svg>Journal</a>
     <a class="nv" href="#breaks" data-v="breaks"><svg class="ico"><use href="#i-break"/></svg>Break room</a>
     <div class="foot">
-      <button class="nv installBtn" data-a="install" hidden><svg class="ico"><use href="#i-star"/></svg>Install the app</button>
+      <button class="nv installBtn" data-a="install" hidden><svg class="ico"><use href="#i-logo"/></svg>Install the app</button>
       <button class="nv" data-a="settings"><svg class="ico"><use href="#i-set"/></svg>Themes &amp; settings</button>
       <div class="who" id="who"></div>
     </div>
   </aside>
   <div class="mainc">
     <header class="topbar">
-      <div class="mtop"><a class="brand" href="#today"><svg class="ico"><use href="#i-star"/></svg>Little Steps</a><button class="btn sm" data-a="settings" aria-label="Themes and settings"><svg class="ico"><use href="#i-set"/></svg></button></div>
+      <div class="mtop"><a class="brand" href="#today"><svg class="ico"><use href="#i-logo"/></svg>Your Little Helper</a><button class="btn sm" data-a="settings" aria-label="Themes and settings"><svg class="ico"><use href="#i-set"/></svg></button></div>
       <form class="qa" id="qa" autocomplete="off">
         <input class="in" id="qaIn" placeholder="Brain-dump a task… e.g. pay phone bill fri 20m" aria-label="New task" enterkeyhint="done">
         <button class="btn pri" type="submit">Add</button>
         <button class="btn more-b" type="button" data-a="more" aria-expanded="false" id="moreBtn">Details</button>
       </form>
+      <p class="qprev" id="qaPrev" hidden aria-live="polite"></p>
       <div class="more" id="more" hidden>
         <label class="fl">Due date<input type="date" id="qaDue"></label>
         <label class="fl">Time<input type="time" id="qaTime"></label>
@@ -179,7 +193,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
         <label class="fl">Energy<select id="qaEn"><option value="">Let it guess</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label>
         <label class="fl">Project<input id="qaProj" list="projs" placeholder="e.g. Job search"></label>
       </div>
-      <p class="hint">Type it how you'd say it: <b>tomorrow</b>, <b>fri</b>, <b>dec 18</b>, <b>3pm</b>, <b>20m</b>, <b>!</b> or <b>!!</b> for important, <b>#project</b>. Press <b>N</b> to jump here.</p>
+      <p class="hint">Type it how you'd say it, like <b>pay bill for telus on dec 16</b>. It tidies the title and picks out <b>tomorrow</b>, <b>fri</b>, <b>3pm</b>, <b>20m</b>, <b>!</b> for important and <b>#project</b>. Press <b>N</b> to jump here.</p>
       <datalist id="projs"></datalist>
     </header>
     <main>
@@ -271,7 +285,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .day:hover{border-color:var(--line)}
 .day.out{opacity:.45}.day.sel{border-color:var(--acc)}
 .day .num{font-weight:700;font-size:13.5px;width:26px;height:26px;display:grid;place-items:center;border-radius:50%}
-.day.tod .num{background:var(--acc);color:#fff}
+.day.tod .num{background:var(--acc);color:var(--onacc)}
 .chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:3px solid var(--bc);padding-left:5px;line-height:1.35}
 .chip.d{text-decoration:line-through;opacity:.6}
 .dots{display:none;gap:3px;flex-wrap:wrap}.dots i{width:7px;height:7px;border-radius:50%;background:var(--bc)}
@@ -370,7 +384,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 #timer .tt{font-weight:800;font-size:22px;font-variant-numeric:tabular-nums}
 #timer .tl{font-size:14px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #timer .btn{border-color:color-mix(in srgb,var(--paper) 40%,transparent);background:transparent;color:var(--paper);min-height:38px;padding:4px 12px}
-#timer .btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+#timer .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 #toasts{position:fixed;right:16px;bottom:calc(90px + env(safe-area-inset-bottom));z-index:46;display:grid;gap:8px;width:min(360px,calc(100% - 32px))}
 .toast{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;box-shadow:0 10px 24px #0003;display:flex;gap:10px;align-items:center;font-weight:600;font-size:15px}
 .toast span{flex:1}
@@ -386,6 +400,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
+<script src="parse.js"></script>
 <script src="games.js"></script>
 <script src="app.js"></script>
 </body>

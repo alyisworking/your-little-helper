@@ -1,7 +1,7 @@
 // Keeps the app shell available offline and opens the app when a notification is tapped.
 // Pages are fetched fresh when online, so updates show up on the next visit.
-const CACHE = 'little-steps-v1';
-const SHELL = ['./', 'index.html', 'app.js', 'games.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'little-helper-v2';
+const SHELL = ['./', 'index.html', 'app.js', 'parse.js', 'games.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
