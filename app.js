@@ -27,7 +27,7 @@ const CFG = window.LITTLE_STEPS_CONFIG || {};
 const sb = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(CFG.url, CFG.key) : null;
 
 const DEF = { titleCase: 'title', autoProject: true, templates: {}, skin: 'scrapbook', todayN: 3, sprint: 10, remind: 15, autoBreak: true, useAI: true, breakAfter: true, nudges: true, morning: '09:00', evening: '20:30', energy: '', energyDate: '', avail: 0, availDate: '' };
-const S = { tasks: {}, set: { ...DEF }, mode: 'boot', user: null, view: 'today', cal: '', calSel: today(), jDate: today(), j: null, jOk: false, stuck: false, stuckWhy: '', openId: null, focusId: null, q: '', pf: '', showDone: false, busy: {}, aiSorting: false, game: null, gameStop: null };
+const S = { tasks: {}, set: { ...DEF }, mode: 'boot', user: null, view: 'today', cal: '', calSel: today(), jDate: today(), j: null, jOk: false, stuck: false, stuckWhy: '', openId: null, focusId: null, q: '', pf: '', showDone: false, tmode: 'task', busy: {}, game: null, gameStop: null };
 const B = { now: { l: 'Do now', d: 'due soon or matters most', c: 'var(--acc)' }, next: { l: 'Up next', d: 'the next day or two', c: 'var(--acc2)' }, week: { l: 'Soon', d: 'this week-ish', c: 'var(--c3)' }, later: { l: 'Whenever', d: 'no rush, good-day tasks', c: 'var(--mute)' } };
 const SKINS = [['scrapbook', 'Scrapbook', '#f9d3e1', '#fffbf8', '#d4243d'], ['bloom', 'Cherry bloom', '#fde8ef', '#fffcfd', '#c03a72'], ['peach', 'Peach sorbet', '#ffe2d2', '#fffaf6', '#d9553a'], ['lemon', 'Lemon gingham', '#fff4c2', '#fffdf3', '#2c5fc4'], ['matcha', 'Matcha', '#e4eddb', '#fbfdf7', '#4a7d2b'], ['ocean', 'Ocean', '#d9ecf4', '#fbfeff', '#0a7ca3'], ['pastel', 'Pastel grid', '#f1edfb', '#ffffff', '#7253d3'], ['kraft', 'Kraft & gold', '#ece2cf', '#fcf9f2', '#a8741f'], ['minimal', 'Clean & simple', '#f3f3f1', '#ffffff', '#161616'], ['night', 'Night desk', '#14131d', '#1f1d2c', '#ff8fb3'], ['forest', 'Forest night', '#111d17', '#1a2a22', '#7ccf8c'], ['cocoa', 'Cocoa', '#1d1511', '#2a201a', '#eaa27c']];
 const STUCK = [
@@ -183,10 +183,18 @@ const leftMin = t => { const st = t.steps || []; return st.length ? st.filter(s 
 const nextStep = t => (t.steps || []).find(s => !s.done);
 const enToday = () => S.set.energyDate === today() ? S.set.energy : '';
 const avToday = () => S.set.availDate === today() ? +S.set.avail : 0;
+// What the steps say about a task: how much is left, how big the pieces are, whether it's started.
+function insight(t) {
+  const st = t.steps || [], left = st.filter(x => !x.done), mins = leftMin(t);
+  const big = left.filter(x => +x.m >= 20).length;
+  const level = mins <= 15 && left.length <= 3 ? 'quick' : (mins >= 90 || left.length >= 7 || big >= 2) ? 'big' : 'medium';
+  return { left: left.length, done: st.length - left.length, total: st.length, mins, big, level, started: st.length - left.length > 0 && left.length > 0, next: left[0] };
+}
 function score(t) {
-  const T = today(); let s = 0; const why = [];
+  const T = today(); let s = 0; const why = []; const k = insight(t);
+  let d = null;
   if (t.due) {
-    const d = dd(t.due, T);
+    d = dd(t.due, T);
     if (d < 0) { s += 95 + Math.min(-d * 3, 20); why.push('carried over, still doable'); }
     else if (d === 0) { s += 80; why.push(t.time ? `due today at ${fmtTime(t.time)}` : 'due today'); }
     else if (d === 1) { s += 60; why.push('due tomorrow'); }
@@ -195,16 +203,25 @@ function score(t) {
     else s += Math.max(8, 20 - (d - 7));
   } else s += 10;
   const imp = t.imp || 2; s += (imp - 1) * 12; if (imp === 3) why.push('matters a lot');
-  if (leftMin(t) <= 15) { s += 10; why.push('quick win'); }
+  // how much work is left vs. how much time is left
+  if (d != null && d >= 0) {
+    if (k.mins >= 60 && d <= 1) { s += 12; why.push(`about ${Math.round(k.mins / 15) * 15} min of work left, start now`); }
+    else if (k.mins >= 90 && d <= 5) { s += 9; why.push('big job, give it a head start'); }
+    else if (k.mins >= 45 && d <= 3) { s += 5; }
+  }
+  if (k.started) { s += 8; why.push(`${k.done} of ${k.total} steps done, keep the momentum`); }
+  if (k.level === 'quick') { s += 10; why.push('quick win'); }
+  if (k.next && +k.next.m <= 5) s += 3;
   const age = t.created ? dd(T, ymd(new Date(t.created))) : 0;
   if (age > 7 && !t.due) { s += Math.min(age - 7, 12); why.push('been waiting a while'); }
-  if ((+t.est || 0) >= 60 && !(t.steps || []).length) { s += 6; why.push('big, needs breaking down'); }
+  if (!k.total && (+t.est || 0) >= 60) { s += 6; why.push('big, needs breaking down'); }
+  // energy: match the size of the job to how you feel today
   const e = enToday(), te = t.energy || 'med';
-  if (e === 'low' && te === 'high') s -= 15;
-  else if (e === 'low' && te === 'low') { s += 10; why.push('fits low energy'); }
-  else if (e === 'high' && te === 'high') { s += 8; why.push('good use of high energy'); }
+  if (e === 'low') { if (te === 'high' || k.level === 'big') s -= 12; else if (te === 'low' || k.level === 'quick') { s += 8; why.push('fits low energy'); } }
+  else if (e === 'high' && (te === 'high' || k.level === 'big')) { s += 8; why.push('good day for a big one'); }
+  const av = avToday(); if (av && k.mins <= av) s += 4;
   if (t.ai && typeof t.ai.boost === 'number') s += t.ai.boost;
-  return { s: Math.round(s), why };
+  return { s: Math.round(s), why, k };
 }
 const bucket = s => s >= 85 ? 'now' : s >= 55 ? 'next' : s >= 32 ? 'week' : 'later';
 const ranked = () => openTasks().map(t => ({ t, ...score(t) })).sort((a, b) => b.s - a.s);
@@ -265,20 +282,6 @@ async function breakdown(id, silent) {
     if (!silent) toast('Claude couldn’t be reached, so you got starter steps. Edit them to fit.');
   } finally { delete S.busy[id]; renderAll(); if (S.openId === id) renderDrawer(); }
 }
-async function aiSort() {
-  if (!aiOn() || S.aiSorting) return;
-  const list = ranked().slice(0, 40); if (!list.length) { toast('No open tasks to sort yet.'); return; }
-  S.aiSorting = true; renderAll();
-  const tasks = list.map(({ t }) => ({ id: t.id, title: t.title, due: t.due ? fmtDate(t.due) + (t.time ? ' ' + fmtTime(t.time) : '') : null, minutesLeft: leftMin(t), matters: ['', 'a little', 'some', 'a lot'][t.imp || 2], energy: t.energy || 'med', project: t.project || '', notes: (t.notes || '').slice(0, 120) }));
-  try {
-    const r = await callAI({ mode: 'prioritize', today: fmtDate(today()), energy: enToday() || 'not given', avail: avToday() ? avToday() + ' minutes' : 'not given', tasks });
-    let n = 0;
-    for (const x of (Array.isArray(r.ranks) ? r.ranks : [])) { const t = S.tasks[x && x.id]; if (!t || t.done) continue; t.ai = { ...(t.ai || {}), boost: clampI(x.boost, -20, 20, 0), why: String(x.why || '').slice(0, 160), at: today() }; saveTask(t, true); n++; }
-    toast(n ? `Claude re-ranked ${n} task${n > 1 ? 's' : ''}.` : 'Claude didn’t change anything.');
-  } catch (e) { console.warn(e); toast('Couldn’t reach Claude just now. Your list is still sorted automatically.'); }
-  finally { S.aiSorting = false; renderAll(); }
-}
-
 // ---------------- add / complete ----------------
 function addTask(o) {
   const ex = o.explicit || {};
@@ -352,25 +355,37 @@ function renderToday() {
   if (av) rest.sort((a, b) => (leftMin(a.t) <= av ? 0 : 1) - (leftMin(b.t) <= av ? 0 : 1) || b.s - a.s);
   const shown = rest.slice(0, Math.max(0, (+S.set.todayN || 3) - 1));
   $('#deck').innerHTML = shown.length
-    ? shown.map(x => { const t = x.t, f = fmtDue(t); return `<div class="mini" data-id="${t.id}"><button class="chk s" data-a="done" aria-pressed="false" aria-label="Mark done"></button><div class="t" data-a="open">${esc(t.title)}<small>${[f.txt, `${leftMin(t)} min`, av && leftMin(t) <= av ? 'fits your time' : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="btn sm" data-a="focus">Focus</button></div>`; }).join('') + (rest.length > shown.length ? `<p class="small mute" style="margin:8px 0 0">${rest.length - shown.length} more are tucked away on the <a href="#tasks">Tasks</a> page so they don’t crowd you.</p>` : '')
+    ? shown.map(x => { const t = x.t, f = fmtDue(t); return `<div class="mini" data-id="${t.id}"><button class="chk s" data-a="done" aria-pressed="false" aria-label="Mark done"></button><div class="t" data-a="open">${esc(t.title)}<small>${[nextStep(t) ? 'Next: ' + nextStep(t).t : '', f.txt, `${leftMin(t)} min`, av && leftMin(t) <= av ? 'fits your time' : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="btn sm" data-a="focus">Focus</button></div>`; }).join('') + (rest.length > shown.length ? `<p class="small mute" style="margin:8px 0 0">${rest.length - shown.length} more are tucked away on the <a href="#tasks">Tasks</a> page so they don’t crowd you.</p>` : '')
     : `<p class="mute small" style="margin:0">${(+S.set.todayN || 3) <= 1 ? 'Showing one thing at a time. You can change this in settings.' : 'Nothing else right now.'}</p>`;
   const w = doneToday();
   $('#wins').innerHTML = `<div class="big">${w.length}</div><p class="mute small" style="margin:2px 0 0">${w.length ? 'done today. Every one counts.' : 'No wins yet. One tiny step is enough to start.'}</p>${w.length ? `<ul>${w.slice(0, 6).map(t => `<li>${esc(t.title)}</li>`).join('')}</ul>` : ''}`;
 }
-function rowHTML(t) {
+const LEVEL = { quick: ['Quick', 'var(--acc2)'], medium: ['', ''], big: ['Big job', 'var(--c3)'] };
+function stepsHTML(t) {
+  const st = t.steps || []; if (!st.length) return S.busy[t.id] ? '<div class="slist"><span class="busy">Breaking it into tiny steps…</span></div>' : (t.done ? '' : '<div class="slist"><button class="btn sm" data-a="break">Break it into tiny steps</button></div>');
+  const nx = st.find(x => !x.done);
+  return `<ol class="slist">${st.map(x => `<li class="${x.done ? 'sd' : ''}${nx && x.id === nx.id && !t.done ? ' sn' : ''}" data-sid="${x.id}"><button class="chk s" data-a="lstep" aria-pressed="${!!x.done}" aria-label="${x.done ? 'Mark step not done' : 'Mark step done'}"></button><span class="st">${nx && x.id === nx.id && !t.done ? '<em>Next</em>' : ''}${esc(x.t)}</span><span class="sm">${+x.m || 5} min</span></li>`).join('')}</ol>`;
+}
+function rowHTML(t, withSteps) {
   const sc = t.done ? null : score(t), f = fmtDue(t), st = t.steps || [], dn = st.filter(s => s.done).length;
-  const meta = [f.txt ? `<span class="${f.cls}">${esc(f.txt)}</span>` : '', t.done ? '' : `${leftMin(t)} min left`, st.length ? `${dn}/${st.length} steps` : '', `${{ low: 'low', med: 'medium', high: 'high' }[t.energy || 'med']} energy`, t.project ? esc('#' + t.project) : ''].filter(Boolean).join('<span aria-hidden="true">·</span>');
-  return `<div class="row${t.done ? ' isdone' : ''}" data-id="${t.id}"><button class="chk" data-a="done" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"></button><div class="rmain" data-a="open"><div class="rt">${esc(t.title)}</div><div class="rm">${meta}</div>${sc ? `<div class="rw">${S.busy[t.id] ? '<span class="busy">Breaking it down…</span>' : esc(t.ai && t.ai.why ? 'Claude: ' + t.ai.why : sc.why.join(' · '))}</div>` : ''}</div></div>`;
+  const lv = sc ? LEVEL[sc.k.level] : null;
+  const meta = [f.txt ? `<span class="${f.cls}">${esc(f.txt)}</span>` : '', t.done ? '' : `${leftMin(t)} min left`, st.length ? `${dn}/${st.length} steps` : '', lv && lv[0] ? `<span class="lv" style="--bc:${lv[1]}">${lv[0]}</span>` : '', `${{ low: 'low', med: 'medium', high: 'high' }[t.energy || 'med']} energy`, t.project ? esc('#' + t.project) : ''].filter(Boolean).join('<span aria-hidden="true">·</span>');
+  return `<div class="row${t.done ? ' isdone' : ''}" data-id="${t.id}"><button class="chk" data-a="done" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"></button><div class="rbody"><div class="rmain" data-a="open"><div class="rt">${esc(t.title)}</div><div class="rm">${meta}</div>${sc ? `<div class="rw">${S.busy[t.id] && !withSteps ? '<span class="busy">Breaking it down…</span>' : esc(t.ai && t.ai.why ? t.ai.why : sc.why.join(' · '))}</div>` : ''}</div>${withSteps ? stepsHTML(t) : ''}</div></div>`;
+}
+function nextStepsHTML(list) {
+  if (!list.length) return '';
+  return `<div class="card grp"><h2>Your tiny steps, in order<span class="d">the next step of every task, most important first</span></h2><ol class="flat">${list.map((x, i) => { const t = x.t, n = nextStep(t), f = fmtDue(t);
+    return `<li class="frow" data-id="${t.id}"><span class="fn">${i + 1}</span>${n ? `<button class="chk" data-a="lstep" data-sid="${n.id}" aria-pressed="false" aria-label="Mark step done"></button>` : '<span class="chk ghostchk"></span>'}<div class="fb" data-a="open"><b>${n ? esc(n.t) : 'Break it into tiny steps'}</b><small>${esc(t.title)}${n ? ' · ' + (+n.m || 5) + ' min' : ''}${f.txt ? ' · ' + esc(f.txt) : ''}</small></div>${n ? `<button class="btn sm" data-a="sprint">Start</button>` : `<button class="btn sm" data-a="break">Break down</button>`}</li>`; }).join('')}</ol></div>`;
 }
 function renderTasks(projs) {
   $('#pf').innerHTML = '<option value="">All projects</option>' + projs.map(p => `<option value="${esc(p)}"${p === S.pf ? ' selected' : ''}>${esc(p)}</option>`).join('');
   $('#sdBtn').setAttribute('aria-pressed', S.showDone);
-  const ab = $('#aiSortBtn'); ab.hidden = !aiOn(); ab.disabled = S.aiSorting; ab.textContent = S.aiSorting ? 'Claude is thinking…' : 'Ask Claude to prioritize';
   const q = S.q.toLowerCase(), match = t => (!q || (t.title + ' ' + (t.notes || '') + ' ' + (t.project || '')).toLowerCase().includes(q)) && (!S.pf || t.project === S.pf);
-  const g = { now: [], next: [], week: [], later: [] };
-  ranked().filter(x => match(x.t)).forEach(x => g[bucket(x.s)].push(x.t));
-  let h = Object.keys(g).filter(k => g[k].length).map(k => `<div class="card grp"><h2><span class="pill" style="--bc:${B[k].c}">${g[k].length}</span>${B[k].l}<span class="d">${B[k].d}</span></h2>${g[k].map(rowHTML).join('')}</div>`).join('');
-  if (S.showDone) { const d = Object.values(S.tasks).filter(t => t.done && match(t)).sort((a, b) => b.doneAt - a.doneAt).slice(0, 30); if (d.length) h += `<div class="card grp"><h2>Done<span class="d">your last ${d.length}</span></h2>${d.map(rowHTML).join('')}</div>`; }
+  $$('[data-a=tmode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.tmode));
+  const g = { now: [], next: [], week: [], later: [] }, rk = ranked().filter(x => match(x.t));
+  rk.forEach(x => g[bucket(x.s)].push(x.t));
+  let h = S.tmode === 'steps' ? nextStepsHTML(rk.filter(x => !(x.t.snooze > Date.now()))) : Object.keys(g).filter(k => g[k].length).map(k => `<div class="card grp"><h2><span class="pill" style="--bc:${B[k].c}">${g[k].length}</span>${B[k].l}<span class="d">${B[k].d}</span></h2>${g[k].map(t => rowHTML(t, true)).join('')}</div>`).join('');
+  if (S.showDone) { const d = Object.values(S.tasks).filter(t => t.done && match(t)).sort((a, b) => b.doneAt - a.doneAt).slice(0, 30); if (d.length) h += `<div class="card grp"><h2>Done<span class="d">your last ${d.length}</span></h2>${d.map(t => rowHTML(t)).join('')}</div>`; }
   $('#tlist').innerHTML = h || `<div class="card empty"><h2>${q || S.pf ? 'Nothing matches' : 'No tasks yet'}</h2><p class="mute">${q || S.pf ? 'Try a different search.' : 'Add one in the box above and it lands in the right spot automatically.'}</p></div>`;
 }
 function renderCal() {
@@ -388,7 +403,7 @@ function renderCal() {
   }
   $('#cal').innerHTML = h;
   const sel = S.calSel, list = sortL(by[sel] || []);
-  $('#dayp').innerHTML = `<h3>${sel === T ? 'Today' : esc(fmtDate(sel))}</h3><p class="mute small" style="margin:0 0 8px">${list.length ? `${list.length} task${list.length > 1 ? 's' : ''} due` : 'Nothing due. A free day.'}</p>${list.map(rowHTML).join('')}<button class="btn" data-a="caladd" data-d="${sel}" style="margin-top:12px;width:100%">Add a task for this day</button>`;
+  $('#dayp').innerHTML = `<h3>${sel === T ? 'Today' : esc(fmtDate(sel))}</h3><p class="mute small" style="margin:0 0 8px">${list.length ? `${list.length} task${list.length > 1 ? 's' : ''} due` : 'Nothing due. A free day.'}</p>${list.map(t => rowHTML(t)).join('')}<button class="btn" data-a="caladd" data-d="${sel}" style="margin-top:12px;width:100%">Add a task for this day</button>`;
 }
 function renderJ() {
   const box = $('#jbox'), d = S.jDate;
@@ -615,7 +630,6 @@ document.addEventListener('click', e => {
     case 'focus': if (t) { S.focusId = t.id; S.stuck = false; t.snooze = 0; saveTask(t); scrollTo({ top: 0, behavior: 'smooth' }); } break;
     case 'energy': S.set.energy = S.set.energy === v && S.set.energyDate === today() ? '' : v; S.set.energyDate = today(); saveSet(); renderAll(); break;
     case 'avail': S.set.avail = +S.set.avail === +v && S.set.availDate === today() ? 0 : +v; S.set.availDate = today(); saveSet(); renderAll(); break;
-    case 'aisort': aiSort(); break;
     case 'showdone': S.showDone = !S.showDone; renderAll(); break;
     case 'close': closeAll(); break;
     case 'settings': $('#modal').hidden = false; $('#scrim').hidden = false; renderSettings(); break;
@@ -639,6 +653,13 @@ document.addEventListener('click', e => {
     case 'jtask': if (S.j && S.j.tomorrow.trim()) { const o = parseQuick(S.j.tomorrow); if (!o.due) o.due = addDays(S.jDate, 1); const nt = addTask(o); toast(`Added for ${fmtDue(nt).txt || 'tomorrow'}.`); } break;
     case 'dimp': if (t) { t.imp = +v; t.impSet = true; saveTask(t); renderDrawer(); } break;
     case 'den': if (t) { t.energy = v; t.enSet = true; saveTask(t); renderDrawer(); } break;
+    case 'lstep': if (t) { const s = (t.steps || []).find(x => x.id === (el.dataset.sid || el.closest('[data-sid]').dataset.sid)); if (!s) break;
+      if (!s.done && s !== nextStep(t)) { /* doing a later step first is fine */ }
+      s.done = !s.done;
+      if (s.done) { burst(el); if (!nextStep(t)) { complete(t, el); break; } if (S.tmode === 'steps') toast(`Nice. Next for “${t.title}”: ${nextStep(t).t}`); }
+      else if (t.done) { t.done = false; t.doneAt = 0; }
+      saveTask(t); } break;
+    case 'tmode': S.tmode = v; renderAll(); break;
     case 'stepchk': if (t) { const s = (t.steps || []).find(x => x.id === el.closest('[data-sid]').dataset.sid); if (s) { s.done = !s.done; if (s.done) burst(el); saveTask(t); renderDrawer(); } } break;
     case 'stepdel': if (t) { t.steps = (t.steps || []).filter(x => x.id !== el.closest('[data-sid]').dataset.sid); saveTask(t); renderDrawer(); } break;
     case 'del': if (t) { if (el.dataset.sure) { const keep = clean(t); closeAll(); delTask(t.id); toast('Deleted.', { label: 'Undo', fn: () => saveTask(keep) }); } else { el.dataset.sure = '1'; el.textContent = 'Tap again to delete'; } } break;

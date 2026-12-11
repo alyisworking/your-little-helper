@@ -56,12 +56,12 @@ const CATS = [
     test: /^(email|e-mail|message|msg|text|dm|reply(?: to)?|respond to|write (?:back )?to|follow(?:[ -])?up(?: with| on)?|send (?:a )?(?:note|message|email) to|thank)\b/i,
     obj: t => { const m = t.match(/^(?:email|e-mail|message|msg|text|dm|reply(?: to)?|respond to|write (?:back )?to|follow(?:[ -])?up(?: with| on)?|send (?:a )?(?:note|message|email) to|thank)\s+(\S+)/i); return m && !NOT_NAME.has(m[1].toLowerCase()) ? m[1] : ''; },
     title: (t, X) => X ? t.replace(new RegExp('\\b' + X + '\\b'), capWords(X)) : t,
-    steps: X => [[`Find your last message with ${X || 'them'}`, 2], ['Jot down 3 bullet points of what to say', 5], ['Write it out. Messy is fine.', 8], ['Read it once, then hit send', 3]] },
+    steps: X => [[`Find your last message with ${X ? capWords(X) : 'them'}`, 2], ['Jot down 3 bullet points of what to say', 5], ['Write it out. Messy is fine.', 8], ['Read it once, then hit send', 3]] },
   { key: 'call', label: 'Calls & bookings', est: 15, energy: 'med', imp: 2,
     test: /^(call|phone|ring|facetime|ring up|call back)\b/i,
     obj: t => { const m = t.match(/^(?:call back|ring up|call|phone|ring|facetime)\s+(\S+)/i); return m && !NOT_NAME.has(m[1].toLowerCase()) ? m[1] : (t.match(/^(?:call|phone)\s+(?:the\s+|my\s+)?(\S+)/i) || [])[1] || ''; },
     title: (t, X) => X ? t.replace(new RegExp('\\b' + X + '\\b'), capWords(X)) : t,
-    steps: X => [[`Find the number for ${X || 'them'}`, 2], ['Write down the 2 or 3 things you need to ask', 5], ['Make the call. Voicemail counts: leave a short message.', 10], ['Note what you agreed to', 3]] },
+    steps: X => [[`Find the number for ${X ? capWords(X) : 'them'}`, 2], ['Write down the 2 or 3 things you need to ask', 5], ['Make the call. Voicemail counts: leave a short message.', 10], ['Note what you agreed to', 3]] },
   { key: 'bill', label: 'Bills & money', est: 10, energy: 'low', imp: 3,
     test: /\b(pay|bills?|invoice|rent|mortgage|credit card|utilities|tuition|transfer money|e-?transfer)\b/i,
     parse(t) {
@@ -232,9 +232,12 @@ function steps(task, templates) {
   // stretch to fit a longer task
   const want = +task.est || 0, sum = st.reduce((a, s) => a + s[1], 0);
   if (task.estSet && want > sum * 1.4 && st.length < 8) {
-    const last = st.pop(); let extra = want - sum, i = 2;
-    while (extra > 5 && st.length < 7) { const m = Math.min(15, extra); st.push([`Keep going: the next ${m} minutes`, m]); extra -= m; i++; }
-    st.push(last);
+    // add "keep going" time right after the main piece of work, before any wrap-up steps
+    let at = 0; st.forEach((x, i) => { if (x[1] >= st[at][1]) at = i; });
+    const main = st[at][0].replace(/[.:]$/, '').replace(/^\w/, c => c.toLowerCase());
+    let extra = want - sum; const add = [];
+    while (extra > 5 && st.length + add.length < 8) { const m = Math.min(15, extra); add.push([`Keep going (${main}): ${m} more minutes`, m]); extra -= m; }
+    st.splice(at + 1, 0, ...add);
   }
   return st.map(([t, m]) => ({ t, m }));
 }

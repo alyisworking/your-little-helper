@@ -263,14 +263,33 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .rm .late{color:var(--acc);font-weight:700}.rm .tod{color:var(--ink);font-weight:700}
 .rw{font-size:13.5px;color:var(--mute);margin-top:2px}
 .busy{font-size:13px;font-weight:700;color:var(--acc2)}
+.rbody{flex:1;min-width:0}
+.lv{color:var(--bc);font-weight:700}
+.slist{list-style:none;margin:10px 0 2px;padding:0;display:grid;gap:2px}
+.slist li{display:flex;align-items:center;gap:10px;padding:5px 8px;border-radius:10px;font-size:14.5px}
+.slist li .st{flex:1;line-height:1.35}
+.slist li .sm{font-size:12.5px;color:var(--mute);white-space:nowrap}
+.slist li.sd .st{text-decoration:line-through;color:var(--mute)}
+.slist li.sn{background:var(--soft);box-shadow:inset 3px 0 0 var(--acc)}
+.slist li.sn .st{font-weight:700}
+.slist em{font-style:normal;font-size:11.5px;font-weight:800;color:var(--onacc);background:var(--acc);border-radius:999px;padding:1px 7px;margin-right:8px;vertical-align:1px}
+.flat{list-style:none;margin:0;padding:0}
+.frow{display:flex;align-items:center;gap:12px;padding:11px 4px;border-bottom:1px solid var(--line)}
+.frow:last-child{border-bottom:0}
+.fn{width:22px;text-align:right;font-weight:800;color:var(--mute);font-size:14px;flex:none}
+.fb{flex:1;cursor:pointer;line-height:1.35}
+.fb b{font-weight:700;font-size:16px;display:block}
+.fb small{color:var(--mute);font-size:13px}
+.ghostchk{border-style:dashed;cursor:default}
+@media(max-width:600px){.slist li{padding:5px 4px}.frow .btn.sm{display:none}}
 </style>
 <section class="view" id="v-tasks" aria-label="All tasks" hidden>
-  <div class="vh"><h1>All tasks</h1><span class="mute">sorted for you, most urgent first</span></div>
+  <div class="vh"><h1>All tasks</h1><span class="mute">sorted automatically by deadline, importance, how much is left and how you feel today</span></div>
   <div class="tbar">
     <input id="q" placeholder="Search tasks" aria-label="Search tasks" type="search">
     <select id="pf" aria-label="Filter by project"></select>
     <button class="btn" data-a="showdone" id="sdBtn" aria-pressed="false">Show done</button>
-    <button class="btn pri" data-a="aisort" id="aiSortBtn" hidden>Ask Claude to prioritize</button>
+    <div class="seg" role="group" aria-label="View"><button type="button" data-a="tmode" data-v="task" aria-pressed="true">By task</button><button type="button" data-a="tmode" data-v="steps" aria-pressed="false">Just the next steps</button></div>
   </div>
   <div id="tlist"></div>
 </section>
