@@ -26,8 +26,8 @@ const LS = {
 const CFG = window.LITTLE_STEPS_CONFIG || {};
 const sb = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(CFG.url, CFG.key) : null;
 
-const DEF = { titleCase: 'title', autoProject: true, templates: {}, skin: 'scrapbook', todayN: 3, sprint: 10, remind: 15, autoBreak: true, useAI: true, breakAfter: true, nudges: true, morning: '09:00', evening: '20:30', energy: '', energyDate: '', avail: 0, availDate: '' };
-const S = { tasks: {}, set: { ...DEF }, mode: 'boot', user: null, view: 'today', cal: '', calSel: today(), jDate: today(), j: null, jOk: false, stuck: false, stuckWhy: '', openId: null, focusId: null, q: '', pf: '', showDone: false, tmode: 'task', busy: {}, game: null, gameStop: null };
+const DEF = { titleCase: 'title', templates: {}, skin: 'scrapbook', todayN: 3, sprint: 10, remind: 15, autoBreak: true, useAI: true, breakAfter: true, nudges: true, morning: '09:00', evening: '20:30', energy: '', energyDate: '', avail: 0, availDate: '' };
+const S = { tasks: {}, set: { ...DEF }, mode: 'boot', user: null, view: 'today', cal: '', calSel: today(), jDate: today(), j: null, jOk: false, stuck: false, stuckWhy: '', openId: null, focusId: null, q: '', pf: '', showDone: false, tmode: 'steps', busy: {}, game: null, gameStop: null };
 const B = { now: { l: 'Do now', d: 'due soon or matters most', c: 'var(--acc)' }, next: { l: 'Up next', d: 'the next day or two', c: 'var(--acc2)' }, week: { l: 'Soon', d: 'this week-ish', c: 'var(--c3)' }, later: { l: 'Whenever', d: 'no rush, good-day tasks', c: 'var(--mute)' } };
 const SKINS = [['scrapbook', 'Scrapbook', '#f9d3e1', '#fffbf8', '#d4243d'], ['bloom', 'Cherry bloom', '#fde8ef', '#fffcfd', '#c03a72'], ['peach', 'Peach sorbet', '#ffe2d2', '#fffaf6', '#d9553a'], ['lemon', 'Lemon gingham', '#fff4c2', '#fffdf3', '#2c5fc4'], ['matcha', 'Matcha', '#e4eddb', '#fbfdf7', '#4a7d2b'], ['ocean', 'Ocean', '#d9ecf4', '#fbfeff', '#0a7ca3'], ['pastel', 'Pastel grid', '#f1edfb', '#ffffff', '#7253d3'], ['kraft', 'Kraft & gold', '#ece2cf', '#fcf9f2', '#a8741f'], ['minimal', 'Clean & simple', '#f3f3f1', '#ffffff', '#161616'], ['night', 'Night desk', '#14131d', '#1f1d2c', '#ff8fb3'], ['forest', 'Forest night', '#111d17', '#1a2a22', '#7ccf8c'], ['cocoa', 'Cocoa', '#1d1511', '#2a201a', '#eaa27c']];
 const STUCK = [
@@ -247,7 +247,6 @@ function preview() {
   if (!raw) { box.hidden = true; return; }
   const p = parseQuick(raw), v = id => $(id).value;
   if (v('#qaDue')) p.due = v('#qaDue'); if (v('#qaTime')) p.time = v('#qaTime'); if (v('#qaEst')) p.est = +v('#qaEst'); if (v('#qaProj')) p.project = v('#qaProj');
-  if (!p.project && S.set.autoProject === false) p.catLabel = '';
   box.hidden = false;
   box.innerHTML = `<span class="mute">Will add</span> <b>${esc(p.title)}</b>${window.Brain.describe(p, fmtDate, fmtTime).map(x => `<span class="pc">${esc(x)}</span>`).join('')}${p.notes.length ? `<span class="pn">${esc(p.notes.join(' '))}</span>` : ''}`;
 }
@@ -286,7 +285,7 @@ async function breakdown(id, silent) {
 function addTask(o) {
   const ex = o.explicit || {};
   const t = { id: newId(), title: String(o.title || 'New task').slice(0, 200), raw: (o.raw || '').slice(0, 300), notes: '', due: o.due || '', time: o.time || '', est: o.est || 30, imp: o.imp || 2, energy: o.energy || 'med',
-    project: o.project || (S.set.autoProject !== false ? (o.catLabel || '') : ''), cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
+    project: o.project || '', cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
     steps: [], done: false, doneAt: 0, created: Date.now(), remind: o.remind ?? (+S.set.remind), notified: false, estSet: !!(ex.est || o.estSet), impSet: !!(ex.imp || o.impSet), enSet: !!o.enSet };
   saveTask(t);
   if (S.set.autoBreak) breakdown(t.id, true);
@@ -305,6 +304,40 @@ function stepDone(t, el) {
   toast('Step done. On to the next tiny one.'); saveTask(t);
 }
 
+// ---------------- categories & the tiny-step queue ----------------
+const catOf = t => t.catName || window.Brain.labelFor(t.cat || 'other') || 'Other';
+const catChip = (t, cls = 'cat') => { const l = catOf(t); return `<span class="${cls}" style="--cc:${window.Brain.catColor(l)}">${esc(l)}</span>`; };
+// Every unfinished tiny step from every task, in the order to do them.
+// A task's steps stay in their own order; across tasks, the most urgent step goes first.
+function stepQueue(filter) {
+  const now = Date.now();
+  const heads = ranked().filter(x => !(x.t.snooze > now) && (!filter || filter(x.t))).map(x => {
+    const all = x.t.steps || [], q = all.filter(st => !st.done);
+    return { x, all, q: q.length ? q : [{ id: '', t: S.busy[x.t.id] ? 'Breaking it into tiny steps…' : 'Break it into tiny steps', m: 5, pseudo: true }], i: 0 };
+  });
+  const sc = h => { const st = h.q[h.i]; return h.x.s - 9 * h.i + (+st.m <= 5 ? 4 : 0) - (+st.m >= 20 ? 4 : 0); };
+  const out = [];
+  for (;;) {
+    let best = null, bs = -Infinity;
+    for (const h of heads) if (h.i < h.q.length) { const v = sc(h); if (v > bs) { bs = v; best = h; } }
+    if (!best) break;
+    const st = best.q[best.i];
+    out.push({ t: best.x.t, st, s: Math.round(bs), first: best.i === 0, pos: st.pseudo ? 0 : best.all.indexOf(st) + 1, total: best.all.length, why: best.x.why });
+    best.i++;
+  }
+  return out;
+}
+function stepRow(it, n) {
+  const t = it.t, st = it.st, f = fmtDue(t);
+  const meta = [esc(t.title), st.pseudo ? '' : `step ${it.pos} of ${it.total}`, `${+st.m || 5} min`, f.txt ? `<span class="${f.cls}">${esc(f.txt)}</span>` : ''].filter(Boolean).join(' · ');
+  return `<div class="srow${it.first ? '' : ' later'}" data-id="${t.id}">
+    ${st.pseudo ? '<span class="chk ghostchk"></span>' : `<button class="chk" data-a="lstep" data-sid="${st.id}" aria-pressed="false" aria-label="Mark step done"></button>`}
+    <div class="sb" data-a="open"><b>${esc(st.t)}</b><small>${meta}</small></div>
+    ${catChip(t)}
+    ${st.pseudo ? `<button class="btn sm" data-a="break"${S.busy[t.id] ? ' disabled' : ''}>Break down</button>` : n === 0 ? '<button class="btn sm pri" data-a="sprint">Start here</button>' : ''}
+  </div>`;
+}
+
 // ---------------- render ----------------
 const seg = (a, opts, val) => `<div class="seg">${opts.map(([v, l]) => `<button type="button" data-a="${a}" data-v="${v}" aria-pressed="${String(v) === String(val)}">${l}</button>`).join('')}</div>`;
 function renderAll() {
@@ -314,7 +347,7 @@ function renderAll() {
   const projs = [...new Set(Object.values(S.tasks).map(t => t.project).filter(Boolean))].sort();
   $('#projs').innerHTML = projs.map(p => `<option value="${esc(p)}">`).join('');
   if (S.view === 'today') renderToday();
-  else if (S.view === 'tasks') renderTasks(projs);
+  else if (S.view === 'tasks') renderTasks();
   else if (S.view === 'calendar') renderCal();
   else if (S.view === 'journal') renderJDone();
   if (S.openId && !$('#drawer').hidden && !$('#drawer').contains(document.activeElement)) renderDrawer();
@@ -327,38 +360,36 @@ function renderToday() {
   $('#helloDate').textContent = fmtDate(today());
   $('#enSeg').innerHTML = seg('energy', [['low', 'Low'], ['med', 'Okay'], ['high', 'High']], enToday());
   $('#avSeg').innerHTML = seg('avail', [[15, '15 min'], [30, '30 min'], [60, '1 hour'], [120, '2+ hours']], avToday());
-  $('#ckNote').textContent = enToday() === 'low' ? 'Low-energy day. Easier tasks float up, and that counts.' : enToday() === 'high' ? 'Good energy. The harder stuff floats up while it lasts.' : 'Your answers re-sort today’s list.';
-  const one = pickOne(), box = $('#oneBox');
+  $('#ckNote').textContent = enToday() === 'low' ? 'Low-energy day. Easier steps float up, and that counts.' : enToday() === 'high' ? 'Good energy. Bigger jobs float up while it lasts.' : 'Your answers re-sort your steps.';
+  const q = stepQueue(), box = $('#oneBox');
+  const one = (S.focusId && q.find(it => it.t.id === S.focusId)) || q[0];
   if (!one) {
     const any = Object.keys(S.tasks).length;
-    box.innerHTML = `<div class="card one tape empty"><h2>${any ? 'All clear for now' : 'Your page is empty'}</h2><p class="mute">${any ? 'Nothing urgent is waiting. Rest counts too. Or brain-dump the next thing above.' : 'Type anything on your mind in the box above. It gets sorted and broken into tiny steps for you.'}</p></div>`;
+    box.innerHTML = `<div class="card one tape empty"><h2>${any ? 'All clear for now' : 'Your page is empty'}</h2><p class="mute">${any ? 'Nothing is waiting. Rest counts too. Or brain-dump the next thing above.' : 'Type anything on your mind in the box above. It gets tidied, sorted and broken into tiny steps for you.'}</p></div>`;
   } else {
-    const t = one.t, st = t.steps || [], dn = st.filter(s => s.done).length, ns = nextStep(t), b = bucket(one.s), busy = S.busy[t.id];
+    const t = one.t, st = t.steps || [], dn = st.filter(s => s.done).length, ns = one.st.pseudo ? null : one.st, b = bucket(one.s), busy = S.busy[t.id];
     const sp = ns && +ns.m < +S.set.sprint ? Math.max(5, +ns.m) : S.set.sprint;
     box.innerHTML = `<div class="card one tape" data-id="${t.id}">
-      <div class="lbl">Your one thing right now</div>
-      <h2>${esc(t.title)}</h2>
-      <p class="why"><span class="pill" style="--bc:${B[b].c}">${B[b].l}</span> ${esc(one.why.join(' · '))}${t.ai && t.ai.why ? `<br><i>Claude: ${esc(t.ai.why)}</i>` : ''}</p>
-      ${st.length ? `<div class="prog"><div class="bar"><i style="width:${Math.round(dn / st.length * 100)}%"></i></div>${dn} of ${st.length} steps</div>` : ''}
-      <div class="next">${busy ? '<small>Breaking it into tiny steps…</small><b>One moment</b>' : ns ? `<small>Next tiny step</small><b>${esc(ns.t)}</b><span class="m">about ${+ns.m || 5} min</span>` : '<small>No steps yet</small><b>Just start for five minutes. That’s the whole job.</b>'}</div>
+      <div class="otop"><span class="lbl">Your next tiny step</span>${catChip(t)}</div>
+      <h2>${ns ? esc(ns.t) : busy ? 'Breaking it into tiny steps…' : 'Just start for five minutes'}</h2>
+      <p class="otask" data-a="open">for <b>${esc(t.title)}</b>${ns ? ` · about ${+ns.m || 5} min` : ''}</p>
+      <p class="why"><span class="pill" style="--bc:${B[b].c}">${B[b].l}</span> ${esc((t.ai && t.ai.why) ? t.ai.why : one.why.join(' · '))}</p>
+      ${st.length ? `<div class="prog"><div class="bar"><i style="width:${Math.round(dn / st.length * 100)}%"></i></div>step ${one.pos || dn + 1} of ${st.length}</div>` : ''}
       <div class="acts">
         <button class="btn pri big" data-a="sprint">Start a ${sp}-min sprint</button>
         ${ns ? '<button class="btn" data-a="stepdone">Step done</button>' : `<button class="btn" data-a="break"${busy ? ' disabled' : ''}>Break it down</button>`}
-        <button class="btn" data-a="done">Whole task done</button>
         <button class="btn ghost" data-a="notnow">Not now</button>
         <button class="btn ghost" data-a="stuck" aria-expanded="${S.stuck}">I’m stuck</button>
       </div>
       ${S.stuck ? `<div class="stuck"><b>What’s really going on?</b> <span class="mute small">Noticing is the first step.</span>${seg('why', STUCK.map(x => [x[0], x[1]]), S.stuckWhy)}${S.stuckWhy ? `<div class="tip">${esc(STUCK.find(x => x[0] === S.stuckWhy)[2])}<div class="acts" style="margin-top:10px">${S.stuckWhy === 'start' ? '<button class="btn pri" data-a="break">Break it down for me</button>' : `<button class="btn pri" data-a="sprint5">Start a ${S.stuckWhy === 'perfect' ? 10 : 5}-min sprint</button>`}</div></div>` : ''}</div>` : ''}
     </div>`;
   }
-  const av = avToday(), rest = ranked().filter(x => (!one || x.t.id !== one.t.id) && !(x.t.snooze > Date.now()));
-  if (av) rest.sort((a, b) => (leftMin(a.t) <= av ? 0 : 1) - (leftMin(b.t) <= av ? 0 : 1) || b.s - a.s);
-  const shown = rest.slice(0, Math.max(0, (+S.set.todayN || 3) - 1));
+  const rest = q.filter(it => it !== one), shown = rest.slice(0, Math.max(0, (+S.set.todayN || 3) - 1));
   $('#deck').innerHTML = shown.length
-    ? shown.map(x => { const t = x.t, f = fmtDue(t); return `<div class="mini" data-id="${t.id}"><button class="chk s" data-a="done" aria-pressed="false" aria-label="Mark done"></button><div class="t" data-a="open">${esc(t.title)}<small>${[nextStep(t) ? 'Next: ' + nextStep(t).t : '', f.txt, `${leftMin(t)} min`, av && leftMin(t) <= av ? 'fits your time' : ''].filter(Boolean).map(esc).join(' · ')}</small></div><button class="btn sm" data-a="focus">Focus</button></div>`; }).join('') + (rest.length > shown.length ? `<p class="small mute" style="margin:8px 0 0">${rest.length - shown.length} more are tucked away on the <a href="#tasks">Tasks</a> page so they don’t crowd you.</p>` : '')
-    : `<p class="mute small" style="margin:0">${(+S.set.todayN || 3) <= 1 ? 'Showing one thing at a time. You can change this in settings.' : 'Nothing else right now.'}</p>`;
+    ? shown.map(it => `<div class="mini" data-id="${it.t.id}">${it.st.pseudo ? '<span class="chk s ghostchk"></span>' : `<button class="chk s" data-a="lstep" data-sid="${it.st.id}" aria-pressed="false" aria-label="Mark step done"></button>`}<div class="t" data-a="open">${esc(it.st.t)}<small>${esc(it.t.title)} · ${+it.st.m || 5} min</small></div>${catChip(it.t, 'cat sm')}</div>`).join('') + (rest.length > shown.length ? `<p class="small mute" style="margin:8px 0 0">${rest.length - shown.length} more steps are waiting on the <a href="#tasks">Tasks</a> page, so they don’t crowd you.</p>` : '')
+    : `<p class="mute small" style="margin:0">${(+S.set.todayN || 3) <= 1 ? 'Showing one step at a time. You can change this in settings.' : 'Nothing else right now.'}</p>`;
   const w = doneToday();
-  $('#wins').innerHTML = `<div class="big">${w.length}</div><p class="mute small" style="margin:2px 0 0">${w.length ? 'done today. Every one counts.' : 'No wins yet. One tiny step is enough to start.'}</p>${w.length ? `<ul>${w.slice(0, 6).map(t => `<li>${esc(t.title)}</li>`).join('')}</ul>` : ''}`;
+  $('#wins').innerHTML = `<div class="big">${w.length}</div><p class="mute small" style="margin:2px 0 0">${w.length ? 'tasks done today. Every one counts.' : 'No wins yet. One tiny step is enough to start.'}</p>${w.length ? `<ul>${w.slice(0, 6).map(t => `<li>${esc(t.title)}</li>`).join('')}</ul>` : ''}`;
 }
 const LEVEL = { quick: ['Quick', 'var(--acc2)'], medium: ['', ''], big: ['Big job', 'var(--c3)'] };
 function stepsHTML(t) {
@@ -370,23 +401,28 @@ function rowHTML(t, withSteps) {
   const sc = t.done ? null : score(t), f = fmtDue(t), st = t.steps || [], dn = st.filter(s => s.done).length;
   const lv = sc ? LEVEL[sc.k.level] : null;
   const meta = [f.txt ? `<span class="${f.cls}">${esc(f.txt)}</span>` : '', t.done ? '' : `${leftMin(t)} min left`, st.length ? `${dn}/${st.length} steps` : '', lv && lv[0] ? `<span class="lv" style="--bc:${lv[1]}">${lv[0]}</span>` : '', `${{ low: 'low', med: 'medium', high: 'high' }[t.energy || 'med']} energy`, t.project ? esc('#' + t.project) : ''].filter(Boolean).join('<span aria-hidden="true">·</span>');
-  return `<div class="row${t.done ? ' isdone' : ''}" data-id="${t.id}"><button class="chk" data-a="done" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"></button><div class="rbody"><div class="rmain" data-a="open"><div class="rt">${esc(t.title)}</div><div class="rm">${meta}</div>${sc ? `<div class="rw">${S.busy[t.id] && !withSteps ? '<span class="busy">Breaking it down…</span>' : esc(t.ai && t.ai.why ? t.ai.why : sc.why.join(' · '))}</div>` : ''}</div>${withSteps ? stepsHTML(t) : ''}</div></div>`;
+  return `<div class="row${t.done ? ' isdone' : ''}" data-id="${t.id}"><button class="chk" data-a="done" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"></button><div class="rbody"><div class="rmain" data-a="open"><div class="rt">${esc(t.title)} ${catChip(t, 'cat sm')}</div><div class="rm">${meta}</div>${sc ? `<div class="rw">${S.busy[t.id] && !withSteps ? '<span class="busy">Breaking it down…</span>' : esc(t.ai && t.ai.why ? t.ai.why : sc.why.join(' · '))}</div>` : ''}</div>${withSteps ? stepsHTML(t) : ''}</div></div>`;
 }
-function nextStepsHTML(list) {
-  if (!list.length) return '';
-  return `<div class="card grp"><h2>Your tiny steps, in order<span class="d">the next step of every task, most important first</span></h2><ol class="flat">${list.map((x, i) => { const t = x.t, n = nextStep(t), f = fmtDue(t);
-    return `<li class="frow" data-id="${t.id}"><span class="fn">${i + 1}</span>${n ? `<button class="chk" data-a="lstep" data-sid="${n.id}" aria-pressed="false" aria-label="Mark step done"></button>` : '<span class="chk ghostchk"></span>'}<div class="fb" data-a="open"><b>${n ? esc(n.t) : 'Break it into tiny steps'}</b><small>${esc(t.title)}${n ? ' · ' + (+n.m || 5) + ' min' : ''}${f.txt ? ' · ' + esc(f.txt) : ''}</small></div>${n ? `<button class="btn sm" data-a="sprint">Start</button>` : `<button class="btn sm" data-a="break">Break down</button>`}</li>`; }).join('')}</ol></div>`;
-}
-function renderTasks(projs) {
-  $('#pf').innerHTML = '<option value="">All projects</option>' + projs.map(p => `<option value="${esc(p)}"${p === S.pf ? ' selected' : ''}>${esc(p)}</option>`).join('');
+function renderTasks() {
+  const cats = [...new Set(Object.values(S.tasks).map(catOf))].sort((a, b) => window.Brain.cats.indexOf(a) - window.Brain.cats.indexOf(b));
+  $('#pf').innerHTML = '<option value="">All categories</option>' + cats.map(c => `<option value="${esc(c)}"${c === S.pf ? ' selected' : ''}>${esc(c)}</option>`).join('');
   $('#sdBtn').setAttribute('aria-pressed', S.showDone);
-  const q = S.q.toLowerCase(), match = t => (!q || (t.title + ' ' + (t.notes || '') + ' ' + (t.project || '')).toLowerCase().includes(q)) && (!S.pf || t.project === S.pf);
   $$('[data-a=tmode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.tmode));
-  const g = { now: [], next: [], week: [], later: [] }, rk = ranked().filter(x => match(x.t));
-  rk.forEach(x => g[bucket(x.s)].push(x.t));
-  let h = S.tmode === 'steps' ? nextStepsHTML(rk.filter(x => !(x.t.snooze > Date.now()))) : Object.keys(g).filter(k => g[k].length).map(k => `<div class="card grp"><h2><span class="pill" style="--bc:${B[k].c}">${g[k].length}</span>${B[k].l}<span class="d">${B[k].d}</span></h2>${g[k].map(t => rowHTML(t, true)).join('')}</div>`).join('');
+  const q = S.q.toLowerCase();
+  const match = t => (!q || (t.title + ' ' + (t.notes || '') + ' ' + (t.project || '') + ' ' + (t.steps || []).map(x => x.t).join(' ')).toLowerCase().includes(q)) && (!S.pf || catOf(t) === S.pf);
+  let h = '';
+  if (S.tmode === 'task') {
+    const g = { now: [], next: [], week: [], later: [] };
+    ranked().filter(x => match(x.t)).forEach(x => g[bucket(x.s)].push(x.t));
+    h = Object.keys(g).filter(k => g[k].length).map(k => `<div class="card grp"><h2><span class="pill" style="--bc:${B[k].c}">${g[k].length}</span>${B[k].l}<span class="d">${B[k].d}</span></h2>${g[k].map(t => rowHTML(t, true)).join('')}</div>`).join('');
+  } else {
+    const items = stepQueue(match), g = { now: [], next: [], week: [], later: [] };
+    items.forEach(it => g[bucket(it.s)].push(it));
+    let n = 0;
+    h = Object.keys(g).filter(k => g[k].length).map(k => `<div class="card grp"><h2><span class="pill" style="--bc:${B[k].c}">${g[k].length}</span>${B[k].l}<span class="d">${{ now: 'do these first', next: 'after that', week: 'later this week', later: 'whenever you have a good day' }[k]}</span></h2>${g[k].map(it => stepRow(it, n++)).join('')}</div>`).join('');
+  }
   if (S.showDone) { const d = Object.values(S.tasks).filter(t => t.done && match(t)).sort((a, b) => b.doneAt - a.doneAt).slice(0, 30); if (d.length) h += `<div class="card grp"><h2>Done<span class="d">your last ${d.length}</span></h2>${d.map(t => rowHTML(t)).join('')}</div>`; }
-  $('#tlist').innerHTML = h || `<div class="card empty"><h2>${q || S.pf ? 'Nothing matches' : 'No tasks yet'}</h2><p class="mute">${q || S.pf ? 'Try a different search.' : 'Add one in the box above and it lands in the right spot automatically.'}</p></div>`;
+  $('#tlist').innerHTML = h || `<div class="card empty"><h2>${q || S.pf ? 'Nothing matches' : 'No tasks yet'}</h2><p class="mute">${q || S.pf ? 'Try a different search.' : 'Add one in the box above and its tiny steps land in the right spot automatically.'}</p></div>`;
 }
 function renderCal() {
   if (!S.cal) S.cal = today().slice(0, 7);
@@ -477,7 +513,7 @@ function renderDrawer() {
   <div class="g2"><label class="fl">Total minutes<input type="number" min="5" step="5" data-f="est" value="${+t.est || 30}"></label><label class="fl">Remind me<select data-f="remind">${remindOpts(t.remind)}</select></label></div>
   <div class="fl">How much it matters${seg('dimp', [[1, 'A little'], [2, 'Some'], [3, 'A lot']], t.imp || 2)}</div>
   <div class="fl">Energy it takes${seg('den', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']], t.energy || 'med')}</div>
-  <label class="fl">Project<input data-f="project" list="projs" value="${esc(t.project)}"></label>
+  <div class="g2"><label class="fl">Category<select data-f="catName">${window.Brain.cats.map(c => `<option${c === catOf(t) ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label class="fl">Project (optional)<input data-f="project" list="projs" value="${esc(t.project)}"></label></div>
   <label class="fl">Notes<textarea data-f="notes" rows="3">${esc(t.notes)}</textarea></label>
   <div class="dh" style="margin-top:6px"><h3 style="margin:0">Tiny steps</h3>${(t.steps || []).length ? `<button class="btn ghost sm" data-a="savetpl">Save as my template</button>` : ''}</div>
   ${S.busy[t.id] ? '<p class="busy">Claude is breaking it down…</p>' : ''}
@@ -495,7 +531,7 @@ function renderSettings() {
   m.innerHTML = `<div class="dh"><h2>Themes &amp; settings</h2><button class="btn ghost" data-a="close">Close</button></div>
   <div class="set">
     <div><h3>Theme</h3><div class="sw">${SKINS.map(([k, l, bg, p, a]) => `<button data-a="skin" data-v="${k}" aria-pressed="${st.skin === k}"><div class="pv" style="background:${bg}"><b style="background:${p}"></b><i style="background:${a}"></i></div>${l}</button>`).join('')}</div></div>
-    <div><h3>Tidy my task titles</h3>${seg('sTC', [['title', 'Pay Telus Bill'], ['sentence', 'Pay Telus bill'], ['asis', 'Keep what I typed']], st.titleCase || 'title')}<label class="trow" style="margin-top:10px"><input type="checkbox" data-s="autoProject" ${st.autoProject !== false ? 'checked' : ''}> Sort new tasks into a project automatically (Bills &amp; money, Home, Job search…)</label></div>
+    <div><h3>Tidy my task titles</h3>${seg('sTC', [['title', 'Pay Telus Bill'], ['sentence', 'Pay Telus bill'], ['asis', 'Keep what I typed']], st.titleCase || 'title')}</div>
     <div><h3>My step templates</h3>${Object.keys(st.templates || {}).length ? Object.entries(st.templates).map(([k, v]) => `<div class="trow" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(window.Brain.labelFor(k) || 'Other tasks')}</b> <span class="mute small">${v.length} steps</span></span><button class="btn ghost sm" data-a="deltpl" data-v="${esc(k)}">Remove</button></div>`).join('') : '<p class="small mute" style="margin:0">None yet. Open a task, edit its steps the way you like, then tap “Save as my template”. Similar tasks will use your steps from then on.</p>'}</div>
     <div><h3>Today page shows</h3>${seg('sN', [[1, '1 thing at a time'], [3, '3 things'], [5, '5 things']], st.todayN)}</div>
     <div><h3>Focus sprint length</h3>${seg('sSp', [[5, '5 min'], [10, '10 min'], [15, '15 min'], [25, '25 min']], st.sprint)}<label class="trow" style="margin-top:10px"><input type="checkbox" data-s="breakAfter" ${st.breakAfter ? 'checked' : ''}> Suggest a break after each sprint</label></div>
@@ -557,7 +593,7 @@ function toast(msg, act, ms = 4500) {
   el.innerHTML = `<span></span>${act ? `<button class="btn sm">${esc(act.label)}</button>` : ''}`;
   el.firstChild.textContent = msg;
   if (act) el.querySelector('button').onclick = () => { act.fn(); el.remove(); };
-  const box = $('#toasts'); box.appendChild(el); while (box.children.length > 3) box.firstChild.remove();
+  const box = $('#toasts'); box.appendChild(el); const max = matchMedia('(max-width:600px)').matches ? 1 : 3; while (box.children.length > max) box.firstChild.remove();
   setTimeout(() => el.remove(), ms);
 }
 function burst(el) {

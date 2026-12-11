@@ -52,17 +52,17 @@ function formatTitle(t, mode) {
 // ---------- kinds of tasks ----------
 // Each kind: how to spot it, a tidy title, defaults, and step templates. {X} is the thing or person.
 const CATS = [
-  { key: 'message', label: 'Messages', est: 15, energy: 'med', imp: 2,
+  { key: 'message', label: 'Emails & Messages', est: 15, energy: 'med', imp: 2,
     test: /^(email|e-mail|message|msg|text|dm|reply(?: to)?|respond to|write (?:back )?to|follow(?:[ -])?up(?: with| on)?|send (?:a )?(?:note|message|email) to|thank)\b/i,
     obj: t => { const m = t.match(/^(?:email|e-mail|message|msg|text|dm|reply(?: to)?|respond to|write (?:back )?to|follow(?:[ -])?up(?: with| on)?|send (?:a )?(?:note|message|email) to|thank)\s+(\S+)/i); return m && !NOT_NAME.has(m[1].toLowerCase()) ? m[1] : ''; },
     title: (t, X) => X ? t.replace(new RegExp('\\b' + X + '\\b'), capWords(X)) : t,
     steps: X => [[`Find your last message with ${X ? capWords(X) : 'them'}`, 2], ['Jot down 3 bullet points of what to say', 5], ['Write it out. Messy is fine.', 8], ['Read it once, then hit send', 3]] },
-  { key: 'call', label: 'Calls & bookings', est: 15, energy: 'med', imp: 2,
+  { key: 'call', label: 'Calls', est: 15, energy: 'med', imp: 2,
     test: /^(call|phone|ring|facetime|ring up|call back)\b/i,
     obj: t => { const m = t.match(/^(?:call back|ring up|call|phone|ring|facetime)\s+(\S+)/i); return m && !NOT_NAME.has(m[1].toLowerCase()) ? m[1] : (t.match(/^(?:call|phone)\s+(?:the\s+|my\s+)?(\S+)/i) || [])[1] || ''; },
     title: (t, X) => X ? t.replace(new RegExp('\\b' + X + '\\b'), capWords(X)) : t,
     steps: X => [[`Find the number for ${X ? capWords(X) : 'them'}`, 2], ['Write down the 2 or 3 things you need to ask', 5], ['Make the call. Voicemail counts: leave a short message.', 10], ['Note what you agreed to', 3]] },
-  { key: 'bill', label: 'Bills & money', est: 10, energy: 'low', imp: 3,
+  { key: 'bill', label: 'Bills', est: 10, energy: 'low', imp: 3,
     test: /\b(pay|bills?|invoice|rent|mortgage|credit card|utilities|tuition|transfer money|e-?transfer)\b/i,
     parse(t) {
       let m;
@@ -72,7 +72,7 @@ const CATS = [
       return { X: '', title: t };
     },
     steps: X => [[X ? `Log in to ${capWords(X)} or find the bill` : 'Find the bill or log in to the account', 3], ['Check the amount and the due date', 2], ['Pay it and save the confirmation', 5], ['Write down when the next one is due', 2]] },
-  { key: 'job', label: 'Job search', est: 45, energy: 'high', imp: 2,
+  { key: 'job', label: 'Job Application', est: 45, energy: 'high', imp: 2,
     test: /\b(apply|application|job|resume|résumé|cv|cover letter|interview|recruiter|linkedin|portfolio|networking|hiring manager)\b/i,
     parse(t) {
       let m;
@@ -86,7 +86,7 @@ const CATS = [
       : sub === 'apply'
         ? [['Open the job posting and save a copy', 3], ['Highlight the 3 things they care about most', 5], ['Tweak your resume headline and 2 bullets to match', 15], ['Write a rough cover letter draft', 15], ['Proofread once, then submit', 5], ['Log it: date, link, contact', 2]]
         : [['Open the document or profile', 2], ['Pick one section to improve today', 2], ['Rewrite it with numbers and results', 15], ['Read it out loud once, then save', 3]] },
-  { key: 'book', label: 'Calls & bookings', est: 15, energy: 'low', imp: 2,
+  { key: 'book', label: 'Appointments', est: 15, energy: 'low', imp: 2,
     test: /^(book|schedule|reschedule|reserve|make an? (?:appointment|reservation|booking))\b|\bappointment\b/i,
     parse(t) {
       const m = t.match(/^(book|schedule|reschedule|make)\s+(?:an?\s+|my\s+)?(dentist|doctor|physio|physiotherapist|massage|haircut|hair|eye exam|optometrist|vet|nails?|chiro|chiropractor|lashes|brows|facial)\b(.*)$/i);
@@ -94,16 +94,16 @@ const CATS = [
       return { X: (t.match(/(?:book|schedule|reschedule|reserve)\s+(?:an?\s+|my\s+|the\s+)?(.+?)(?:\s+appointment)?$/i) || [])[1] || '', title: t };
     },
     steps: X => [[`Find the booking link or phone number${X ? ' for the ' + X.toLowerCase() : ''}`, 3], ['Check your calendar for 2 or 3 times that work', 3], ['Book it', 5], ['Add the date here so you get a reminder', 2]] },
-  { key: 'admin', label: 'Admin & paperwork', est: 40, energy: 'high', imp: 3,
+  { key: 'admin', label: 'Paperwork', est: 40, energy: 'high', imp: 3,
     test: /\b(tax(?:es)?|forms?|paperwork|renew|license|licence|passport|claim|receipts?|expenses?|insurance|benefits|ei|cra|lease|contract|documents?|reimburse(?:ment)?|refund)\b/i,
     steps: () => [['Gather the documents and logins you need', 10], ['Fill in one section at a time', 15], ['Double-check names, numbers and dates', 5], ['Submit it and save the confirmation', 5]] },
-  { key: 'laundry', label: 'Home', est: 25, energy: 'low', imp: 1,
+  { key: 'laundry', label: 'House Work', est: 25, energy: 'low', imp: 1,
     test: /\b(laundry|wash(?:ing)? (?:clothes|sheets|towels)|fold (?:clothes|laundry)|change (?:the )?sheets)\b/i,
     steps: () => [['Gather everything into one basket', 3], ['Start the wash', 2], ['Switch to the dryer. Set a timer so you don’t forget.', 3], ['Fold while listening to something you like', 10], ['Put it all away', 5]] },
-  { key: 'dishes', label: 'Home', est: 15, energy: 'low', imp: 1,
+  { key: 'dishes', label: 'House Work', est: 15, energy: 'low', imp: 1,
     test: /\b(dishes|dishwasher|kitchen sink)\b/i,
     steps: () => [['Clear everything to one side of the sink', 2], ['Load or wash the easy stuff first', 5], ['Do the pots and pans', 5], ['Wipe the counter, done', 2]] },
-  { key: 'clean', label: 'Home', est: 30, energy: 'med', imp: 1,
+  { key: 'clean', label: 'House Work', est: 30, energy: 'med', imp: 1,
     test: /\b(clean|tidy|vacuum|mop|dust|declutter|organi[sz]e (?:my |the )?(?:room|closet|desk|drawer|kitchen|bathroom|fridge|garage)|wipe)\b/i,
     steps: () => [['Put on music and grab a bag or basket', 2], ['Clear just one surface', 10], ['Move things that belong somewhere else', 10], ['Quick wipe or vacuum', 10], ['Stop and look at what you did', 1]] },
   { key: 'shop', label: 'Errands', est: 30, energy: 'med', imp: 2,
@@ -112,7 +112,7 @@ const CATS = [
     steps: (X, sub) => sub === 'groceries'
       ? [['Check the fridge and pantry', 5], ['Write the list', 5], ['Shop or order online', 30], ['Put it all away', 10]]
       : [[`Decide exactly what you need${X ? ' (' + X + ')' : ''}: size, colour, budget`, 5], ['Compare 2 or 3 options', 10], ['Buy it', 5], ['Note when it arrives or when to pick it up', 2]] },
-  { key: 'cook', label: 'Home', est: 45, energy: 'med', imp: 1,
+  { key: 'cook', label: 'House Work', est: 45, energy: 'med', imp: 1,
     test: /\b(cook|meal prep|make (?:dinner|lunch|breakfast|food)|bake|recipe)\b/i,
     steps: () => [['Pick the recipe', 5], ['Check you have the ingredients', 5], ['Prep: wash, chop, measure', 15], ['Cook it', 20], ['Tidy as you go, then eat', 5]] },
   { key: 'errand', label: 'Errands', est: 30, energy: 'med', imp: 2,
@@ -121,7 +121,7 @@ const CATS = [
   { key: 'meeting', label: 'Work', est: 20, energy: 'med', imp: 2,
     test: /\b(meeting|prep for|prepare for|1:1|one on one|agenda|standup|check-in with)\b/i,
     steps: () => [['Reread the invite or last notes', 5], ['Write the goal of the meeting in one sentence', 3], ['List 3 points or questions', 7], ['Open the links and files you’ll need', 5]] },
-  { key: 'write', label: 'Writing', est: 60, energy: 'high', imp: 2,
+  { key: 'write', label: 'Work', est: 60, energy: 'high', imp: 2,
     test: /^(write|draft|finish|edit|proofread|outline|revise|rewrite)\b|\b(essay|report|blog|article|proposal|newsletter|caption|captions|brief|deck|slides|presentation|copy|script|bio|press release)\b/i,
     steps: () => [['Open a blank doc and give it a title', 2], ['Brain-dump bullet points, no sentences yet', 5], ['Put the bullets in order', 5], ['Write a messy first draft of one section', 15], ['Draft the next section', 15], ['Read it once and fix the obvious stuff', 10]] },
   { key: 'study', label: 'Learning', est: 30, energy: 'med', imp: 2,
@@ -130,20 +130,20 @@ const CATS = [
   { key: 'move', label: 'Self-care', est: 35, energy: 'high', imp: 1,
     test: /\b(workout|work out|gym|run|walk|yoga|stretch|exercise|pilates|swim|bike|hike|dance class)\b/i,
     steps: () => [['Put on your shoes or workout clothes', 3], ['Warm up', 5], ['Do the main part', 20], ['Cool down and stretch', 5]] },
-  { key: 'plan', label: 'Plans', est: 45, energy: 'med', imp: 2,
+  { key: 'plan', label: 'Plans & Events', est: 45, energy: 'med', imp: 2,
     test: /\b(party|trip|vacation|holiday|birthday|wedding|shower|celebration|event|dinner party|reunion|getaway)\b/i,
     steps: () => [['Write the basics: who, when, where, budget', 10], ['Pick a date', 5], ['Book the main thing or send the invites', 15], ['Make a checklist for the rest', 10]] },
-  { key: 'gift', label: 'Plans', est: 30, energy: 'low', imp: 2,
+  { key: 'gift', label: 'Plans & Events', est: 30, energy: 'low', imp: 2,
     test: /\b(gift|present|card for)\b/i,
     steps: () => [['List 3 things they love', 5], ['Pick one gift idea', 5], ['Buy or order it', 15], ['Wrap it or write the card', 10]] },
-  { key: 'fix', label: 'Home', est: 45, energy: 'med', imp: 2,
+  { key: 'fix', label: 'House Work', est: 45, energy: 'med', imp: 2,
     test: /\b(fix|repair|replace|install|set up|setup|assemble|hang)\b/i,
     steps: () => [['Figure out exactly what needs doing', 5], ['Look up how (one good video or guide)', 10], ['Gather the tools or parts', 5], ['Do it', 20], ['Test it and tidy up', 5]] },
   { key: 'research', label: 'Research', est: 30, energy: 'med', imp: 2,
     test: /\b(research|look into|compare|find out|figure out|decide|choose|pick)\b/i,
     steps: () => [['Write the question in one sentence', 3], ['Find 3 options', 15], ['Quick pros and cons for each', 10], ['Pick one. Good enough is good.', 5]] }
 ];
-const GENERIC = { key: 'other', label: '', est: 30, energy: 'med', imp: 2 };
+const GENERIC = { key: 'other', label: 'Other', est: 30, energy: 'med', imp: 2 };
 const genericSteps = est => { const st = [['Open what you need and get set up', 3], ['Write one sentence about what “done” looks like', 3]]; let r = Math.max(est - 11, 10), i = 1; while (r > 0 && st.length < 7) { const m = Math.min(15, r); st.push([i === 1 ? 'Do the first rough piece' : `Keep going, piece ${i}`, m]); r -= m; i++; } st.push(['Quick check, then mark it done', 5]); return st; };
 function categorize(t) { for (const c of CATS) if (c.test.test(t)) return c; return GENERIC; }
 
@@ -255,6 +255,8 @@ function describe(p, fmtDate, fmtTime) {
   if (p.imp === 3) bits.push('important');
   return bits;
 }
-const Brain = { parse, steps, toTemplate, describe, categorize: t => categorize(t).key, formatTitle, labelFor: k => ((CATS.find(c => c.key === k) || GENERIC).label) };
+const CAT_LIST = ['Job Application', 'Work', 'Bills', 'Paperwork', 'House Work', 'Errands', 'Emails & Messages', 'Calls', 'Appointments', 'Learning', 'Self-care', 'Plans & Events', 'Research', 'Other'];
+const CAT_COLOR = { 'Job Application': '#7b4fd0', 'Work': '#2f6fdf', 'Bills': '#d23b4e', 'Paperwork': '#b7791f', 'House Work': '#2b9a6a', 'Errands': '#e0702b', 'Emails & Messages': '#0b8ea3', 'Calls': '#0b8ea3', 'Appointments': '#c2417a', 'Learning': '#5c6bc0', 'Self-care': '#3aa17e', 'Plans & Events': '#d14b8f', 'Research': '#6b7280', 'Other': '#8a8a8a' };
+const Brain = { cats: CAT_LIST, catColor: l => CAT_COLOR[l] || '#8a8a8a', parse, steps, toTemplate, describe, categorize: t => categorize(t).key, formatTitle, labelFor: k => ((CATS.find(c => c.key === k) || GENERIC).label) };
 if (typeof module !== 'undefined' && module.exports) module.exports = Brain; else root.Brain = Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

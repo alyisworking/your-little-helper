@@ -201,8 +201,11 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 <style>
 .today{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:22px;align-items:start}
 .one{padding:clamp(20px,3vw,34px)}
+.otop{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .one .lbl{font-weight:700;color:var(--acc);font-size:14px}
-.one h2{font-size:clamp(28px,3.8vw,42px);margin:8px 0 10px;overflow-wrap:anywhere}
+.one h2{font-size:clamp(26px,3.4vw,38px);margin:10px 0 6px;overflow-wrap:anywhere}
+.otask{margin:0 0 12px;color:var(--mute);font-size:14.5px;cursor:pointer}
+.otask b{color:var(--ink);font-weight:600}
 .why{margin:0 0 16px;color:var(--mute);font-size:15px}
 .prog{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute);margin-bottom:16px}
 .bar{flex:1;height:8px;border-radius:99px;background:var(--soft);overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
@@ -263,6 +266,16 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .rm .late{color:var(--acc);font-weight:700}.rm .tod{color:var(--ink);font-weight:700}
 .rw{font-size:13.5px;color:var(--mute);margin-top:2px}
 .busy{font-size:13px;font-weight:700;color:var(--acc2)}
+.cat{flex:none;font-size:12.5px;font-weight:700;color:var(--cc);background:color-mix(in srgb,var(--cc) 14%,var(--paper));border:1px solid color-mix(in srgb,var(--cc) 30%,transparent);border-radius:999px;padding:3px 11px;white-space:nowrap}
+.cat.sm{font-size:11.5px;padding:1px 8px;vertical-align:2px;margin-left:4px}
+.srow{display:flex;align-items:center;gap:12px;padding:11px 6px;border-bottom:1px solid var(--line)}
+.srow:last-child{border-bottom:0}
+.srow .sb{flex:1;cursor:pointer;line-height:1.35}
+.srow .sb b{display:block;font-weight:700;font-size:16px}
+.srow .sb small{color:var(--mute);font-size:13px}
+.srow .sb small .late{color:var(--acc);font-weight:700}.srow .sb small .tod{color:var(--ink);font-weight:700}
+.srow.later .sb b{font-weight:600}
+.mini .cat.sm{margin-left:0}
 .rbody{flex:1;min-width:0}
 .lv{color:var(--bc);font-weight:700}
 .slist{list-style:none;margin:10px 0 2px;padding:0;display:grid;gap:2px}
@@ -281,15 +294,15 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .fb b{font-weight:700;font-size:16px;display:block}
 .fb small{color:var(--mute);font-size:13px}
 .ghostchk{border-style:dashed;cursor:default}
-@media(max-width:600px){.slist li{padding:5px 4px}.frow .btn.sm{display:none}}
+@media(max-width:600px){.slist li{padding:5px 4px}.srow{flex-wrap:wrap;gap:6px 12px}.srow .sb{flex:1 1 calc(100% - 50px)}.srow .cat{margin-left:40px}.srow .btn.sm{margin-left:auto}}
 </style>
 <section class="view" id="v-tasks" aria-label="All tasks" hidden>
-  <div class="vh"><h1>All tasks</h1><span class="mute">sorted automatically by deadline, importance, how much is left and how you feel today</span></div>
+  <div class="vh"><h1>Your tiny steps</h1><span class="mute">in the order to do them, sorted by deadline, importance, how much is left and how you feel today</span></div>
   <div class="tbar">
     <input id="q" placeholder="Search tasks" aria-label="Search tasks" type="search">
-    <select id="pf" aria-label="Filter by project"></select>
+    <select id="pf" aria-label="Filter by category"></select>
     <button class="btn" data-a="showdone" id="sdBtn" aria-pressed="false">Show done</button>
-    <div class="seg" role="group" aria-label="View"><button type="button" data-a="tmode" data-v="task" aria-pressed="true">By task</button><button type="button" data-a="tmode" data-v="steps" aria-pressed="false">Just the next steps</button></div>
+    <div class="seg" role="group" aria-label="View"><button type="button" data-a="tmode" data-v="steps" aria-pressed="true">Tiny steps</button><button type="button" data-a="tmode" data-v="task" aria-pressed="false">By task</button></div>
   </div>
   <div id="tlist"></div>
 </section>
