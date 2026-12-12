@@ -51,6 +51,7 @@ async function pump(q) {
 const clean = o => JSON.parse(JSON.stringify(o));
 const stamp = () => new Date().toISOString();
 function saveTask(t, quiet) {
+  t.remindAt = t.due && t.remind != null && +t.remind >= 0 ? dueStamp(t) - (+t.remind) * 60000 : null;
   S.tasks[t.id] = t;
   if (cloud()) { const row = { user_id: S.user.id, id: t.id, data: clean(t), updated_at: stamp() }; write('t' + t.id, () => sb.from('tasks').upsert(row, { onConflict: 'user_id,id' })); }
   else LS.set('tasks', S.tasks);
@@ -168,6 +169,7 @@ async function startCloud(user) {
   S.tasks = {}; for (const r of (t.data || [])) if (r.data && r.data.id) S.tasks[r.data.id] = r.data;
   S.set = { ...DEF, ...(s.data ? s.data.data : {}) };
   applySkin(S.set.skin); LS.set('skin', S.set.skin);
+  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone; if (tz && S.set.tz !== tz && !s.error) { S.set.tz = tz; S.setOk = true; saveSet(); }
   showShell();
   const local = LS.get('tasks', {}); const n = Object.keys(local).length;
   if (n && !Object.keys(S.tasks).length) toast(`You have ${n} task${n > 1 ? 's' : ''} saved on this device.`, { label: 'Move them in', fn: () => { for (const x of Object.values(local)) saveTask(x, true); LS.del('tasks'); renderAll(); toast('Moved into your account.'); } }, 15000);
@@ -404,6 +406,7 @@ function greet() { const h = new Date().getHours(); return h < 5 ? 'Hello, night
 function renderToday() {
   const name = S.user && S.user.user_metadata && S.user.user_metadata.name;
   $('#hello').textContent = greet() + (name ? ', ' + name : '');
+  pushBanner();
   const qd = quoteOfDay(); $('#affText').textContent = qd ? `\u201C${qd.text}\u201D` : ''; $('#affBy').textContent = qd ? '\u2014 ' + qd.by : '';
   renderMoney();
   $('#helloDate').textContent = fmtDate(today());
@@ -551,7 +554,7 @@ function openGame(key) {
 function randomGame() { const G = window.Games; if (!G) return; const ks = G.list.map(g => g.key).filter(k => k !== S.game); openGame(ks[Math.floor(Math.random() * ks.length)]); }
 
 // ---------------- drawer & settings ----------------
-const remindOpts = v => [[-1, 'No reminder'], [0, 'At the time'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before'], [60, '1 hour before'], [1440, '1 day before']].map(([k, l]) => `<option value="${k}"${+v === k ? ' selected' : ''}>${l}</option>`).join('');
+const remindOpts = v => [[-1, 'No reminder'], [0, 'At the time'], [10, '10 min before'], [15, '15 min before'], [30, '30 min before'], [60, '1 hour before'], [120, '2 hours before'], [1440, '1 day before']].map(([k, l]) => `<option value="${k}"${+v === k ? ' selected' : ''}>${l}</option>`).join('');
 function renderDrawer() {
   const t = S.tasks[S.openId], d = $('#drawer'); if (!t) { closeAll(); return; }
   const b = t.done ? null : bucket(score(t).s); d.dataset.id = t.id;
@@ -576,9 +579,10 @@ function closeAsk() { $('#ask').hidden = true; if ($('#drawer').hidden && $('#mo
 function closeAll() { $('#ask').hidden = true; S.openId = null; $('#drawer').hidden = true; $('#modal').hidden = true; $('#scrim').hidden = true; delete $('#drawer').dataset.id; }
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-function renderSettings() {
+async function renderSettings() {
   const st = S.set, m = $('#modal');
   const np = 'Notification' in window ? Notification.permission : 'unsupported';
+  const ps = await pushState();
   m.innerHTML = `<div class="dh"><h2>Themes &amp; settings</h2><button class="btn ghost" data-a="close">Close</button></div>
   <div class="set">
     <div><h3>Theme</h3><div class="sw">${SKINS.map(([k, l, bg, p, a]) => `<button data-a="skin" data-v="${k}" aria-pressed="${st.skin === k}"><div class="pv" style="background:${bg}"><b style="background:${p}"></b><i style="background:${a}"></i></div>${l}</button>`).join('')}</div></div>
@@ -590,7 +594,16 @@ function renderSettings() {
     <div><h3>Default reminder for new tasks</h3><select data-s="remind">${remindOpts(st.remind)}</select><p class="small mute" style="margin:6px 0 0">Tasks without a time remind you at 9:00 am on the due day.</p></div>
     <div><h3>Gentle nudges</h3><div class="trow"><label class="trow"><input type="checkbox" data-s="nudges" ${st.nudges ? 'checked' : ''}> Morning check-in at</label><input type="time" data-s="morning" value="${esc(st.morning)}"><span>and journal reminder at</span><input type="time" data-s="evening" value="${esc(st.evening)}"></div></div>
     <div><h3>Tiny steps</h3><label class="trow"><input type="checkbox" data-s="autoBreak" ${st.autoBreak ? 'checked' : ''}> Break new tasks into tiny steps automatically</label>${CFG.ai && cloud() ? `<label class="trow" style="margin-top:8px"><input type="checkbox" data-s="useAI" ${st.useAI !== false ? 'checked' : ''}> Let Claude write the steps and judge priority</label>` : `<p class="small mute" style="margin:6px 0 0">${cloud() ? 'Claude isn’t switched on for this site yet, so simple starter steps are used. See the setup guide.' : 'Sign in to use Claude for steps and priority. Simple starter steps are used for now.'}</p>`}</div>
-    <div><h3>Notifications</h3><p class="small" style="margin:0 0 8px">${np === 'granted' ? 'On. Reminders pop up while the app is open, even in the background.' : np === 'denied' ? 'Blocked in your browser settings. Reminders still show inside the app with a chime.' : np === 'unsupported' ? (isIOS && !standalone() ? 'On iPhone, add the app to your Home Screen first. Then notifications can be turned on.' : 'This browser can’t show notifications. Reminders show inside the app with a chime.') : 'Reminders show inside the app with a chime. Turn on pop-ups to see them in other tabs too.'}</p><div class="acts">${np === 'default' ? '<button class="btn pri" data-a="notif">Turn on notifications</button>' : ''}<button class="btn" data-a="notiftest">Send a test</button></div></div>
+    <div><h3>Phone notifications</h3><p class="small" style="margin:0 0 8px">${{
+      on: '<b>On for this device.</b> You\u2019ll get task reminders, a morning nudge with your first tiny step, and an evening journal reminder, even when the app is closed.',
+      off: 'Get a nudge on this device before things are due, plus a morning “first tiny step” and an evening journal reminder, even when the app is closed.',
+      denied: 'Notifications are blocked for this site. Turn them back on in your phone or browser settings, then come back here.',
+      'ios-install': 'On iPhone or iPad: tap Share in Safari, then <b>Add to Home Screen</b>. Open the app from your Home Screen and turn notifications on here.',
+      signin: 'Sign in to get reminders on your phone. For now, reminders show inside the app with a chime while it\u2019s open.',
+      unsupported: 'This browser can\u2019t receive notifications when the app is closed. Reminders still show inside the app with a chime.',
+      'off-site': 'Reminders show inside the app with a chime while it\u2019s open.'
+    }[ps]}</p><div class="acts">${ps === 'off' ? '<button class="btn pri" data-a="pushon">Turn on phone notifications</button>' : ''}${ps === 'on' ? '<button class="btn" data-a="pushtest">Send a test</button><button class="btn ghost" data-a="pushoff">Turn off on this device</button>' : ''}${ps !== 'on' && np === 'default' && ps !== 'off' ? '<button class="btn" data-a="notif">Allow pop-ups while open</button>' : ''}</div>
+    <p class="small mute" style="margin:8px 0 0">Each task\u2019s reminder time is set when you open it (“Remind me”). Morning and evening times are under Gentle nudges.</p></div>
     <div><h3>Install</h3><p class="small" style="margin:0 0 8px">${standalone() ? 'You’re using the installed app.' : deferredInstall ? 'Add Your Little Helper to your home screen or dock. It opens like an app.' : isIOS ? 'On iPhone or iPad: tap Share in Safari, then Add to Home Screen.' : 'Use your browser’s Install option (the icon in the address bar, or the menu) to add it like an app.'}</p>${deferredInstall && !standalone() ? '<button class="btn" data-a="install">Install the app</button>' : ''}</div>
     <div><h3>Account</h3><p class="small" style="margin:0 0 8px">${cloud() ? `Signed in as <b>${esc(S.user.email)}</b>. Your journal is private to you and syncs across devices.` : sb ? 'Saved on this device only. Make an account to keep it safe and use it on every device.' : 'Saved on this device only.'}</p><div class="acts">${cloud() ? '<button class="btn" data-a="signout">Sign out</button>' : sb ? '<button class="btn pri" data-a="toauth">Sign in or create an account</button>' : ''}<button class="btn" data-a="copy">Copy my data</button></div></div>
   </div>`;
@@ -637,6 +650,49 @@ function remTick() {
     if (win(S.set.morning) && LS.get('nm', '') !== T) { LS.set('nm', T); const o = pickOne(); notify('Morning check-in', o ? `Your one thing today: ${o.t.title}. How’s your energy?` : 'Brain-dump what’s on your mind and it gets sorted for you.', 'morning'); }
     if (win(S.set.evening) && LS.get('ne', '') !== T) { LS.set('ne', T); notify('Journal time', 'Two minutes: what went well today? Little joys count.', 'evening'); }
   }
+}
+
+// ---------------- phone notifications (web push) ----------------
+const isIOS2 = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const pushCapable = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && location.protocol === 'https:';
+const pushReady = () => cloud() && CFG.push && pushCapable();
+async function pushState() {
+  if (!cloud()) return 'signin';
+  if (!CFG.push) return 'off-site';
+  if (!pushCapable()) return isIOS2 && !standalone() ? 'ios-install' : 'unsupported';
+  if (Notification.permission === 'denied') return 'denied';
+  try { const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription(); return sub ? 'on' : 'off'; } catch { return 'off'; }
+}
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushOn() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('denied');
+  const r = await fetch(`${CFG.url}/functions/v1/little-helper-push`); const { publicKey } = await r.json();
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(publicKey) });
+  const j = sub.toJSON();
+  const { error } = await sb.from('push_subs').upsert({ endpoint: j.endpoint, user_id: S.user.id, keys: j.keys, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { onConflict: 'endpoint' });
+  if (error) throw error;
+  LS.set('pushAsked', true);
+}
+async function pushOff() {
+  const reg = await navigator.serviceWorker.ready; const sub = await reg.pushManager.getSubscription();
+  if (sub) { await sb.from('push_subs').delete().eq('endpoint', sub.endpoint); await sub.unsubscribe(); }
+}
+async function pushTest() {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(`${CFG.url}/functions/v1/little-helper-push`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (data.session ? data.session.access_token : '') }, body: JSON.stringify({ test: true }) });
+  const j = await r.json(); return j.sent || 0;
+}
+async function pushBanner() {
+  const el = $('#pushAsk'); if (!el) return;
+  const st = await pushState();
+  const show = (st === 'off' || st === 'ios-install') && !LS.get('pushAsked', false);
+  el.hidden = !show; if (!show) return;
+  el.innerHTML = st === 'ios-install'
+    ? '<p><b>Want reminders on your iPhone?</b> Tap Share in Safari, then <b>Add to Home Screen</b>. Open the app from there and turn them on.</p><button class="btn ghost sm" data-a="pushlater">Got it</button>'
+    : '<p><b>Get reminders on this device?</b> You\u2019ll get a nudge before things are due, even when the app is closed.</p><button class="btn pri sm" data-a="pushon">Turn on</button><button class="btn ghost sm" data-a="pushlater">Not now</button>';
 }
 
 // ---------------- UI bits ----------------
@@ -764,6 +820,10 @@ document.addEventListener('click', e => {
     case 'deltpl': { const tp = { ...(S.set.templates || {}) }; delete tp[v]; S.set.templates = tp; saveSet(); renderSettings(); break; }
     case 'sTC': S.set.titleCase = v; saveSet(); renderSettings(); break;
     case 'game': openGame(v); break;
+    case 'pushon': el.disabled = true; pushOn().then(() => { toast('Phone notifications are on.'); notify('Your Little Helper', 'You\u2019re all set. Reminders will show up here.', 'test'); }).catch(e => toast(String(e && e.message) === 'denied' ? 'Notifications were blocked. You can allow them in your browser or phone settings.' : 'Couldn\u2019t turn them on. Try again in a moment.')).finally(() => { el.disabled = false; pushBanner(); if (!$('#modal').hidden) renderSettings(); }); break;
+    case 'pushoff': pushOff().then(() => { toast('Turned off on this device.'); renderSettings(); }); break;
+    case 'pushtest': pushTest().then(n => toast(n ? 'Test sent. It should pop up in a few seconds.' : 'Nothing was sent. Try turning notifications off and on again.')).catch(() => toast('Couldn\u2019t send a test right now.')); break;
+    case 'pushlater': LS.set('pushAsked', true); $('#pushAsk').hidden = true; break;
     case 'setamt': if (t) askAmount(t); break;
     case 'billpaid': if (t) { if (+t.amount > 0) complete(t, el); else askAmount(t, tt => complete(tt, el)); } break;
     case 'askskip': closeAsk(); break;

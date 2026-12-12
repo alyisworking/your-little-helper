@@ -262,12 +262,16 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 #ask h3{font-size:20px}
 .amtf{display:flex;gap:8px;flex-wrap:wrap}.amtf .cur{flex:1 1 140px}
 .qprev .tipn{color:var(--acc2)}
+.pushask{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px;padding:12px 16px}
+.pushask p{margin:0;flex:1 1 260px;font-size:15px}
+.pushask[hidden]{display:none}
 .brk{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:12px;padding:12px 14px;margin-top:6px}
 .brk p{margin:0;flex:1;font-size:14.5px}
 @media(max-width:900px){.today{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="view" id="v-today" aria-label="Today">
   <figure class="aff"><svg class="ico" aria-hidden="true"><use href="#i-star"/></svg><div><blockquote id="affText"></blockquote><figcaption id="affBy"></figcaption></div></figure>
+  <div class="pushask card" id="pushAsk" hidden></div>
   <div class="vh"><h1 id="hello">Hello</h1><span class="mute" id="helloDate"></span></div>
   <div class="today">
     <div id="oneBox"></div>

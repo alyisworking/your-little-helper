@@ -4,5 +4,7 @@
 window.LITTLE_STEPS_CONFIG = {
   url: "https://gfeaahicqoadrdjzmkjg.supabase.co",
   key: "sb_publishable_76YFt2d4r1ZB_1cKPzMUBQ_jG2VBQxR",
-  ai: false
+  ai: false,
+  // Phone notifications (sent by the little-helper-push edge function, every minute).
+  push: true
 };

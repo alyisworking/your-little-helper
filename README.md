@@ -48,7 +48,7 @@ Without this, the app uses its own built-in rules and step templates (see `parse
 Only signed-in users can call the function, and it builds its own prompts, so your key can't be used for anything else.
 
 ## Good to know
-- **Reminders** pop up while the app is open, including when it's in the background on a computer. Phones may pause web apps that are fully closed, so the morning check-in shows the next time you open the app.
+- **Phone notifications:** in Themes & settings, tap **Turn on phone notifications** on each device. Supabase checks every minute and sends task reminders (set per task under "Remind me"), a morning nudge with your first tiny step, and an evening journal reminder, even when the app is closed. On iPhone, add the app to your Home Screen first (Safari > Share > Add to Home Screen) and turn notifications on from the installed app; this needs iOS 16.4 or later.
 - **Title style:** in Themes & settings, choose Pay Telus Bill, Pay Telus bill, or keep exactly what you typed. The original wording is always kept on the task.
 - **Without an account:** "Try it without an account" saves on that one device only. When you later sign in, the app offers to move those tasks into your account.
 - **Forgotten passwords:** the sign-in screen has "Forgot password?". You can also manage people in Supabase under **Authentication > Users**.
@@ -62,6 +62,7 @@ Only signed-in users can call the function, and it builds its own prompts, so yo
 - `games.js`: the Break room
 - `config.js`: Supabase URL and key, and the Claude switch
 - `supabase/schema.sql`: database tables (tasks, journal, settings, money) and access rules
+- `supabase/functions/little-helper-push/`: sends phone notifications (runs every minute)
 - `supabase/functions/little-steps-ai/`: optional Claude helper
 - `manifest.webmanifest`, `sw.js`, icons: make it installable and quick to open offline
 - `vendor/supabase.js`: Supabase's official library (v2.119.2)
