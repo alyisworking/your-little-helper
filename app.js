@@ -29,7 +29,7 @@ const sb = CFG.url && CFG.key && window.supabase ? window.supabase.createClient(
 const DEF = { titleCase: 'title', templates: {}, skin: 'scrapbook', todayN: 3, sprint: 10, remind: 15, autoBreak: true, useAI: true, breakAfter: true, nudges: true, morning: '09:00', evening: '20:30', energy: '', energyDate: '', avail: 0, availDate: '' };
 const S = { money: {}, tasks: {}, set: { ...DEF }, mode: 'boot', user: null, view: 'today', cal: '', calSel: today(), jDate: today(), j: null, jOk: false, stuck: false, stuckWhy: '', openId: null, focusId: null, q: '', pf: '', showDone: false, tmode: 'steps', busy: {}, game: null, gameStop: null };
 const B = { now: { l: 'Do now', d: 'due soon or matters most', c: 'var(--acc)' }, next: { l: 'Up next', d: 'the next day or two', c: 'var(--acc2)' }, week: { l: 'Soon', d: 'this week-ish', c: 'var(--c3)' }, later: { l: 'Whenever', d: 'no rush, good-day tasks', c: 'var(--mute)' } };
-const SKINS = [['scrapbook', 'Scrapbook', '#f9d3e1', '#fffbf8', '#d4243d'], ['bloom', 'Cherry bloom', '#fde8ef', '#fffcfd', '#c03a72'], ['peach', 'Peach sorbet', '#ffe2d2', '#fffaf6', '#d9553a'], ['lemon', 'Lemon gingham', '#fff4c2', '#fffdf3', '#2c5fc4'], ['matcha', 'Matcha', '#e4eddb', '#fbfdf7', '#4a7d2b'], ['ocean', 'Ocean', '#d9ecf4', '#fbfeff', '#0a7ca3'], ['pastel', 'Pastel grid', '#f1edfb', '#ffffff', '#7253d3'], ['kraft', 'Kraft & gold', '#ece2cf', '#fcf9f2', '#a8741f'], ['minimal', 'Clean & simple', '#f3f3f1', '#ffffff', '#161616'], ['night', 'Night desk', '#14131d', '#1f1d2c', '#ff8fb3'], ['forest', 'Forest night', '#111d17', '#1a2a22', '#7ccf8c'], ['cocoa', 'Cocoa', '#1d1511', '#2a201a', '#eaa27c']];
+const SKINS = [['notebook', 'Notebook', '#f6f3ea', '#fffefb', '#d2443c'], ['collage', 'Scrapbook collage', '#cfa877', '#fffdf8', '#e0465a'], ['scrapbook', 'Scrapbook', '#f9d3e1', '#fffbf8', '#d4243d'], ['bloom', 'Cherry bloom', '#fde8ef', '#fffcfd', '#c03a72'], ['peach', 'Peach sorbet', '#ffe2d2', '#fffaf6', '#d9553a'], ['lemon', 'Lemon gingham', '#fff4c2', '#fffdf3', '#2c5fc4'], ['matcha', 'Matcha', '#e4eddb', '#fbfdf7', '#4a7d2b'], ['ocean', 'Ocean', '#d9ecf4', '#fbfeff', '#0a7ca3'], ['pastel', 'Pastel grid', '#f1edfb', '#ffffff', '#7253d3'], ['kraft', 'Kraft & gold', '#ece2cf', '#fcf9f2', '#a8741f'], ['minimal', 'Clean & simple', '#f3f3f1', '#ffffff', '#161616'], ['night', 'Night desk', '#14131d', '#1f1d2c', '#ff8fb3'], ['forest', 'Forest night', '#111d17', '#1a2a22', '#7ccf8c'], ['cocoa', 'Cocoa', '#1d1511', '#2a201a', '#eaa27c']];
 const STUCK = [
   ['overwhelmed', 'I feel overwhelmed', 'Shrink it. Forget the whole task. Only the next tiny step is on screen now. Do just that one.'],
   ['start', 'I don’t know where to start', 'Let’s break it into tiny steps so the first one takes under five minutes.'],
@@ -776,7 +776,7 @@ function loadFont(f) {
   if (!f || f === 'Plus Jakarta Sans') return;
   const id = 'font-' + f.replace(/\W/g, ''); if (document.getElementById(id)) return;
   const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet';
-  const w = f === 'Atkinson Hyperlegible' ? '400;700' : /^(Quicksand|Fredoka|Lora)$/.test(f) ? '400;500;600;700' : '400;500;600;700;800';
+  const w = /^(Atkinson Hyperlegible|Kalam|Caveat)$/.test(f) ? '400;700' : /^(Quicksand|Fredoka|Lora)$/.test(f) ? '400;500;600;700' : '400;500;600;700;800';
   l.href = `https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}:wght@${w}&display=swap`;
   document.head.appendChild(l);
 }
@@ -792,6 +792,7 @@ function applySkin(k) {
   } else {
     if (!SKINS.some(s => s[0] === k)) k = 'scrapbook';
     root.dataset.skin = k; bg = SKINS.find(s => s[0] === k)[2];
+    if (k === 'notebook') loadFont('Kalam'); if (k === 'collage') loadFont('Caveat');
   }
   const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = bg;
 }

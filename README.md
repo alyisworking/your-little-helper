@@ -13,7 +13,7 @@ An ADHD-friendly planner journal. It's a website that anyone can add to their ph
 - **Calendar, Journal** (mood, little joys, reflection) and **reminders.**
 - **Break room:** a daily colouring page, memory match, word of the day, bubble wrap, and a one-minute breathing exercise.
 - **Make your own theme:** pick your own background, card, text and accent colours, a pattern (stars, hearts, dots, grid, stripes, gingham, waves or plain), a font (including two easy-to-read ones, Lexend and Atkinson Hyperlegible) and corner shape. Changes show as you pick.
-- **12 ready-made themes:** Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
+- **14 ready-made themes**, including **Notebook** (ruled paper, red margin, spiral binding, highlighter titles, sticky-note quote) and **Scrapbook collage** (cork board, tilted cards with washi tape, stickers, polaroid quote), plus Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
 - **Accounts:** email and password. Each person's journal is private to them and syncs across their devices.
 
 It runs on two free services: **Supabase** (database and logins) and **GitHub Pages** (hosting).
