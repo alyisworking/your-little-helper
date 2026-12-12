@@ -106,6 +106,7 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
   <symbol id="i-break" viewBox="0 0 24 24"><path d="M4 9h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z"/><path d="M17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 2.5c-.8 1 .8 2 0 3.5M12 2.5c-.8 1 .8 2 0 3.5"/></symbol>
   <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
   <symbol id="i-logo" viewBox="0 0 24 24"><path d="M8.5 4H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-12A2.5 2.5 0 0 0 17 4h-1.5" fill="currentColor" stroke="none"/><rect x="8.5" y="2.5" width="7" height="4" rx="1.5" fill="currentColor" stroke="var(--paper)" stroke-width="1.5"/><path d="M8.5 13.2l2.3 2.3 4.7-4.7" stroke="var(--paper)" stroke-width="2.2" fill="none"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" fill="currentColor" stroke="none"/></symbol>
 </svg>
 
@@ -171,6 +172,24 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
 .qa .btn{min-height:52px;border-radius:14px}
 .more{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px;max-width:1080px}
 .more[hidden]{display:none}
+.more .wide{grid-column:span 2}
+.qdays[hidden]{display:none!important}
+#more:not(.sheet) .sheeth,#more:not(.sheet) .sheetf,#more:not(.sheet) .sheetprev{display:none}
+.qchips{display:flex;gap:6px;overflow-x:auto;margin:10px 0 0;padding-bottom:2px;max-width:1080px;scrollbar-width:none}
+.qchips::-webkit-scrollbar{display:none}
+.qchips[hidden]{display:none}
+.qchips button{flex:none;border:1.5px solid var(--line);background:var(--paper);border-radius:999px;padding:6px 13px;min-height:36px;font-weight:700;font-size:14px;cursor:pointer;color:var(--ink)}
+.qchips button[aria-pressed=true]{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.qchips .qmore{color:var(--acc2);border-style:dashed}
+#more.sheet{position:fixed;left:0;right:0;bottom:0;z-index:44;margin:0;max-width:none;background:var(--paper);border-radius:20px 20px 0 0;padding:14px 16px calc(18px + env(safe-area-inset-bottom));max-height:86vh;max-height:86dvh;overflow:auto;box-shadow:0 -14px 40px #0005;grid-template-columns:1fr 1fr;animation:sheetup .22s ease-out}
+@keyframes sheetup{from{transform:translateY(40px);opacity:.4}}
+#more.sheet .sheeth{display:flex;grid-column:1/-1;align-items:center;justify-content:space-between}
+#more.sheet .sheeth b{font-size:18px}
+#more.sheet .sheetprev{display:flex;grid-column:1/-1;margin:0 0 4px;background:var(--soft);border-radius:12px;padding:10px 12px}
+#more.sheet .sheetprev:empty{display:none}
+#more.sheet .sheetf{display:block;grid-column:1/-1;position:sticky;bottom:-18px;background:var(--paper);padding:10px 0 4px}
+#more.sheet .sheetf .btn{width:100%;min-height:52px;font-size:17px}
+#more.sheet .wide,#more.sheet .qdays{grid-column:1/-1}
 .hint{font-size:13.5px;color:var(--mute);margin:8px 2px 0;max-width:1080px}
 .qprev{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:10px 2px 0;font-size:14.5px;max-width:1080px}
 .qprev[hidden]{display:none}
@@ -193,7 +212,8 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
   .tabbar .n{position:absolute;top:0;left:56%;font-size:10px;background:var(--acc);color:var(--onacc);border-radius:999px;padding:0 5px}
   .hint{display:none}
 }
-@media(max-width:600px){.qa .btn.more-b{display:none}}
+@media(max-width:600px){.qa .btn.more-b{padding:0;width:52px;flex:none}.qa .btn.more-b span{display:none}.qa .btn.pri{flex:none;padding:8px 16px}}
+@media(min-width:601px){.qa .btn.more-b .ico{display:none}}
 </style>
 <div id="shell" hidden>
   <aside class="side" aria-label="Main navigation">
@@ -206,26 +226,37 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
     <div class="foot">
       <button class="nv installBtn" data-a="install" hidden><svg class="ico"><use href="#i-logo"/></svg>Install the app</button>
       <button class="nv" data-a="share"><svg class="ico"><use href="#i-star"/></svg>Share with friends</button>
-      <button class="nv" data-a="settings"><svg class="ico"><use href="#i-set"/></svg>Themes &amp; settings</button>
+      <button class="nv" data-a="settings"><svg class="ico"><use href="#i-gear"/></svg>Themes &amp; settings</button>
       <div class="who" id="who"></div>
     </div>
   </aside>
   <div class="mainc">
     <header class="topbar">
-      <div class="mtop"><a class="brand" href="#today"><svg class="ico"><use href="#i-logo"/></svg>Your Little Helper</a><button class="btn sm" data-a="settings" aria-label="Themes and settings"><svg class="ico"><use href="#i-set"/></svg></button></div>
+      <div class="mtop"><a class="brand" href="#today"><svg class="ico"><use href="#i-logo"/></svg>Your Little Helper</a><button class="btn sm" data-a="settings" aria-label="Themes and settings"><svg class="ico"><use href="#i-gear"/></svg></button></div>
       <form class="qa" id="qa" autocomplete="off">
         <input class="in" id="qaIn" placeholder="Brain-dump a task… e.g. pay phone bill fri 20m" aria-label="New task" enterkeyhint="done">
         <button class="btn pri" type="submit">Add</button>
-        <button class="btn more-b" type="button" data-a="more" aria-expanded="false" id="moreBtn">Details</button>
+        <button class="btn more-b" type="button" data-a="more" aria-expanded="false" id="moreBtn" aria-label="Add details"><svg class="ico"><use href="#i-set"/></svg><span>Details</span></button>
       </form>
+      <div class="qchips" id="qaChips" hidden>
+        <button type="button" data-a="qchip" data-v="today" aria-pressed="false">Today</button><button type="button" data-a="qchip" data-v="tomorrow" aria-pressed="false">Tomorrow</button><button type="button" data-a="qchip" data-v="weekend" aria-pressed="false">Weekend</button><button type="button" data-a="qchip" data-v="nextweek" aria-pressed="false">Next week</button><button type="button" data-a="qchip" data-v="imp" aria-pressed="false">! Important</button><button type="button" data-a="more" class="qmore">More details…</button>
+      </div>
       <p class="qprev" id="qaPrev" hidden aria-live="polite"></p>
       <div class="more" id="more" hidden>
+        <div class="sheeth"><b>Add details</b><button type="button" class="btn ghost sm" data-a="moreclose">Done</button></div>
+        <p class="qprev sheetprev" id="qaPrev2"></p>
         <label class="fl">Due date<input type="date" id="qaDue"></label>
         <label class="fl">Time<input type="time" id="qaTime"></label>
         <label class="fl">How long<select id="qaEst"><option value="">Let it guess</option><option value="5">5 min</option><option value="15">15 min</option><option value="30">30 min</option><option value="60">1 hour</option><option value="120">2 hours</option><option value="240">Half a day</option></select></label>
         <label class="fl">Matters<select id="qaImp"><option value="">Let it guess</option><option value="1">A little</option><option value="2">Some</option><option value="3">A lot</option></select></label>
         <label class="fl">Energy<select id="qaEn"><option value="">Let it guess</option><option value="low">Low</option><option value="med">Medium</option><option value="high">High</option></select></label>
+        <label class="fl">Repeats<select id="qaRep"><option value="">Doesn’t repeat</option><option value="1:day">Every day</option><option value="1:weekday">Every weekday</option><option value="1:days">On certain days…</option><option value="1:week">Every week</option><option value="2:week">Every 2 weeks</option><option value="1:month">Every month</option><option value="3:month">Every 3 months</option><option value="1:year">Every year</option></select></label>
+        <div class="fl qdays" id="qaDaysW" hidden>Repeat on (tap the days)<div class="dayp" id="qaDays"></div></div>
+        <label class="fl">Category<select id="qaCat"><option value="">Let it guess</option></select></label>
+        <label class="fl">Amount (bills)<span class="cur"><span>$</span><input id="qaAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></span></label>
+        <label class="fl wide">Link<input id="qaLink" type="url" inputmode="url" placeholder="Paste a course, doc or meeting link"></label>
         <label class="fl">Project<input id="qaProj" list="projs" placeholder="e.g. Job search"></label>
+        <div class="sheetf"><button type="button" class="btn pri" data-a="qaadd">Add task</button></div>
       </div>
       <p class="hint">Type it how you'd say it, like <b>pay bill for telus on dec 16</b>. It tidies the title and picks out <b>tomorrow</b>, <b>fri</b>, <b>3pm</b>, <b>20m</b>, <b>!</b> for important and <b>#project</b>. Press <b>N</b> to jump here.</p>
       <datalist id="projs"></datalist>

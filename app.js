@@ -257,13 +257,48 @@ function fmtDue(t) {
 // ---------------- quick-add parsing (parse.js, no AI) ----------------
 const parseQuick = raw => window.Brain.parse(raw, { titleCase: S.set.titleCase || 'title' });
 const localSteps = t => window.Brain.steps(t, S.set.templates || {}).map(x => ({ id: newId(), t: x.t, m: x.m, done: false }));
+let qaDays = [];
+const isPhone = () => matchMedia('(max-width:600px)').matches;
+function applyDetails(o) {
+  const v = id => $(id).value;
+  if (v('#qaDue')) o.due = v('#qaDue'); if (v('#qaTime')) o.time = v('#qaTime');
+  if (v('#qaEst')) { o.est = +v('#qaEst'); o.estSet = true; } if (v('#qaImp')) { o.imp = +v('#qaImp'); o.impSet = true; } if (v('#qaEn')) { o.energy = v('#qaEn'); o.enSet = true; }
+  if (v('#qaProj')) o.project = v('#qaProj');
+  if (v('#qaCat')) { o.catName = v('#qaCat'); o.catLabel = v('#qaCat'); }
+  if (+v('#qaAmt') > 0) o.amount = Math.round(+v('#qaAmt') * 100) / 100;
+  if (v('#qaLink').trim()) { let l = v('#qaLink').trim(); if (!/^https?:\/\//i.test(l)) l = 'https://' + l; o.link = l; }
+  if (v('#qaRep')) { const [n, u] = v('#qaRep').split(':'); o.repeat = { n: +n, unit: u }; if (u === 'days') { o.repeat.days = qaDays.length ? [...qaDays].sort((a, b) => a - b) : [pYmd(o.due || today()).getDay()]; if (!o.due || !o.repeat.days.includes(pYmd(o.due).getDay())) o.due = window.Brain.firstOn(o.repeat.days, o.due && o.due > today() ? o.due : today()); } if (!o.due) o.due = today(); }
+  return o;
+}
+function resetDetails() {
+  ['#qaDue', '#qaTime', '#qaEst', '#qaImp', '#qaEn', '#qaProj', '#qaCat', '#qaAmt', '#qaLink', '#qaRep'].forEach(id => $(id).value = '');
+  qaDays = []; $('#qaDaysW').hidden = true; syncChips();
+}
+function drawQaDays() { $('#qaDays').innerHTML = [1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" data-a="qday" data-v="${i}" aria-pressed="${qaDays.includes(i)}">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][i]}</button>`).join(''); }
+function chipDate(k) { const T = today(), d = pYmd(T).getDay(); return { today: T, tomorrow: addDays(T, 1), weekend: addDays(T, d === 6 || d === 0 ? 0 : 6 - d), nextweek: addDays(T, ((8 - d) % 7) || 7) }[k]; }
+function syncChips() {
+  const has = !!$('#qaIn').value.trim(), focus = document.activeElement === $('#qaIn');
+  $('#qaChips').hidden = !(has || focus);
+  const due = $('#qaDue').value;
+  const hit = due ? ['today', 'tomorrow', 'weekend', 'nextweek'].find(k => chipDate(k) === due) : null;
+  $$('#qaChips [data-a=qchip]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === 'imp' ? String($('#qaImp').value === '3') : String(b.dataset.v === hit)));
+}
+function openMore() {
+  const m = $('#more');
+  if (isPhone()) { document.body.appendChild(m); m.classList.add('sheet'); m.hidden = false; $('#scrim').hidden = false; $('#qaIn').blur(); preview(); }
+  else { m.hidden = !m.hidden; $('#moreBtn').setAttribute('aria-expanded', !m.hidden); }
+}
+function closeMore() {
+  const m = $('#more'); if (!m.classList.contains('sheet')) return;
+  m.classList.remove('sheet'); m.hidden = true; $('#qaPrev').after(m);
+  if ($('#drawer').hidden && $('#modal').hidden && $('#ask').hidden) $('#scrim').hidden = true;
+}
 function preview() {
-  const box = $('#qaPrev'), raw = $('#qaIn').value.trim();
-  if (!raw) { box.hidden = true; return; }
-  const p = parseQuick(raw), v = id => $(id).value;
-  if (v('#qaDue')) p.due = v('#qaDue'); if (v('#qaTime')) p.time = v('#qaTime'); if (v('#qaEst')) p.est = +v('#qaEst'); if (v('#qaProj')) p.project = v('#qaProj');
+  const box = $('#qaPrev'), raw = $('#qaIn').value.trim(); syncChips();
+  if (!raw) { box.hidden = true; $('#qaPrev2').innerHTML = '<span class="mute">Type your task in the box first, then add details here.</span>'; return; }
+  const p = applyDetails(parseQuick(raw));
   box.hidden = false;
-  box.innerHTML = `<span class="mute">Will add</span> <b>${esc(p.title)}</b>${window.Brain.describe(p, fmtDate, fmtTime).map(x => `<span class="pc">${esc(x)}</span>`).join('')}${p.money && !p.amount ? '<span class="pn tipn">Tip: add the amount, like $85, and it goes in your money tracker.</span>' : ''}${p.notes.length ? `<span class="pn">${esc(p.notes.join(' '))}</span>` : ''}`;
+  box.innerHTML = $('#qaPrev2').innerHTML = `<span class="mute">Will add</span> <b>${esc(p.title)}</b>${window.Brain.describe(p, fmtDate, fmtTime).map(x => `<span class="pc">${esc(x)}</span>`).join('')}${p.money && !p.amount ? '<span class="pn tipn">Tip: add the amount, like $85, and it goes in your money tracker.</span>' : ''}${p.notes.length ? `<span class="pn">${esc(p.notes.join(' '))}</span>` : ''}`;
 }
 
 // ---------------- Claude (optional, through the Supabase edge function) ----------------
@@ -300,7 +335,7 @@ async function breakdown(id, silent) {
 function addTask(o) {
   const ex = o.explicit || {};
   const t = { id: newId(), title: String(o.title || 'New task').slice(0, 200), raw: (o.raw || '').slice(0, 300), notes: '', due: o.due || '', time: o.time || '', est: o.est || 30, imp: o.imp || 2, energy: o.energy || 'med',
-    project: o.project || '', amount: o.amount || 0, repeat: o.repeat || null, link: o.link || '', cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
+    project: o.project || '', catName: o.catName || '', amount: o.amount || 0, repeat: o.repeat || null, link: o.link || '', cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
     steps: [], done: false, doneAt: 0, created: Date.now(), remind: o.remind ?? (+S.set.remind), notified: false, estSet: !!(ex.est || o.estSet), impSet: !!(ex.imp || o.impSet), enSet: !!o.enSet };
   saveTask(t);
   if (S.set.autoBreak) breakdown(t.id, true);
@@ -584,7 +619,7 @@ function renderDrawer() {
 }
 function openDrawer(id) { S.openId = id; $('#drawer').hidden = false; $('#scrim').hidden = false; renderDrawer(); }
 function closeAsk() { $('#ask').hidden = true; if ($('#drawer').hidden && $('#modal').hidden) $('#scrim').hidden = true; S.askId = null; S.askThen = null; }
-function closeAll() { $('#ask').hidden = true; S.openId = null; $('#drawer').hidden = true; $('#modal').hidden = true; $('#scrim').hidden = true; delete $('#drawer').dataset.id; }
+function closeAll() { $('#ask').hidden = true; closeMore(); S.openId = null; $('#drawer').hidden = true; $('#modal').hidden = true; $('#scrim').hidden = true; delete $('#drawer').dataset.id; }
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
 async function renderSettings() {
@@ -846,11 +881,10 @@ document.addEventListener('submit', e => {
   if (f.id === 'authForm') { authSubmit(f); return; }
   if (f.id === 'qa') {
     const raw = $('#qaIn').value.trim(); if (!raw) return;
-    const o = parseQuick(raw), v = id => $(id).value;
-    if (v('#qaDue')) o.due = v('#qaDue'); if (v('#qaTime')) o.time = v('#qaTime'); if (v('#qaEst')) { o.est = +v('#qaEst'); o.estSet = true; } if (v('#qaImp')) { o.imp = +v('#qaImp'); o.impSet = true; } if (v('#qaEn')) { o.energy = v('#qaEn'); o.enSet = true; } if (v('#qaProj')) o.project = v('#qaProj');
+    const o = applyDetails(parseQuick(raw));
     const t = addTask(o);
     if (o.notes && o.notes.length) toast(o.notes.join(' '), null, 7000);
-    $('#qaIn').value = ''; $('#qaPrev').hidden = true; ['#qaDue', '#qaTime', '#qaEst', '#qaImp', '#qaEn', '#qaProj'].forEach(id => $(id).value = '');
+    $('#qaIn').value = ''; $('#qaPrev').hidden = true; resetDetails(); closeMore();
     toast(`Added “${t.title}” to ${B[bucket(score(t).s)].l}${t.due ? ' · ' + fmtDue(t).txt : ''}`, { label: 'Undo', fn: () => delTask(t.id) });
     return;
   }
@@ -868,7 +902,13 @@ document.addEventListener('click', e => {
     case 'localmode': LS.set('localMode', true); startLocal(); break;
     case 'toauth': closeAll(); S.mode = 'boot'; showAuth('up'); break;
     case 'signout': closeAll(); LS.set('localMode', false); sb.auth.signOut(); break;
-    case 'more': { const m = $('#more'); m.hidden = !m.hidden; el.setAttribute('aria-expanded', !m.hidden); break; }
+    case 'more': openMore(); break;
+    case 'moreclose': closeMore(); break;
+    case 'qaadd': if (!$('#qaIn').value.trim()) { toast('Type your task in the box first.'); closeMore(); $('#qaIn').focus(); break; } $('#qa').requestSubmit(); break;
+    case 'qchip': if (v === 'imp') $('#qaImp').value = $('#qaImp').value === '3' ? '' : '3'; else { const d = chipDate(v); $('#qaDue').value = $('#qaDue').value === d ? '' : d; } preview(); $('#qaIn').focus(); break;
+    case 'qday': { const d = +v; qaDays = qaDays.includes(d) ? qaDays.filter(x => x !== d) : [...qaDays, d]; drawQaDays();
+      if (qaDays.length) { const cur = $('#qaDue').value; if (!cur || !qaDays.includes(pYmd(cur).getDay())) $('#qaDue').value = window.Brain.firstOn(qaDays, cur && cur > today() ? cur : today()); }
+      preview(); break; }
     case 'sprint': if (t) startSprint(Math.max(5, Math.min(+S.set.sprint, (nextStep(t) && +nextStep(t).m) || +S.set.sprint)), t); break;
     case 'sprint5': if (t) startSprint(S.stuckWhy === 'perfect' ? 10 : 5, t); break;
     case 'stepdone': if (t) stepDone(t, el); break;
@@ -966,6 +1006,7 @@ document.addEventListener('change', e => {
   if (el.dataset.st) { const t = S.tasks[S.openId]; const s = t && (t.steps || []).find(x => x.id === el.closest('[data-sid]').dataset.sid); if (!s) return; if (el.dataset.st === 't') { if (el.value.trim()) s.t = el.value.trim(); else el.value = s.t; } else s.m = clampI(el.value, 1, 240, 5); saveTask(t); return; }
   if (el.dataset.s) { const k = el.dataset.s; S.set[k] = el.type === 'checkbox' ? el.checked : (k === 'remind' || k === 'budget') ? +el.value : el.value; saveSet(); if (k === 'budget') renderMoney(); if (k === 'breakAfter') drawTimer(); return; }
   if (el.id === 'pf') { S.pf = el.value; renderAll(); }
+  if (el.id === 'qaRep') { $('#qaDaysW').hidden = el.value !== '1:days'; drawQaDays(); }
   if (el.closest && el.closest('#more')) preview();
 });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset.cc) { setCustom({ [el.dataset.cc]: el.value }); return; } if (el.id === 'qaIn' || (el.closest && el.closest('#more'))) preview(); if (el.dataset.j && S.j) { S.j[el.dataset.j] = el.value; saveJ(); } if (el.id === 'q') { S.q = el.value; renderAll(); } });
@@ -976,5 +1017,7 @@ document.addEventListener('keydown', e => {
 setInterval(timerTick, 1000); setInterval(remTick, 20000);
 let lastDay = today(); setInterval(() => { if (today() !== lastDay) { lastDay = today(); renderAll(); } }, 60000);
 drawTimer();
+$('#qaCat').insertAdjacentHTML('beforeend', window.Brain.cats.map(c => `<option>${esc(c)}</option>`).join(''));
+$('#qaIn').addEventListener('focus', syncChips); $('#qaIn').addEventListener('blur', () => setTimeout(syncChips, 150));
 boot();
 })();
