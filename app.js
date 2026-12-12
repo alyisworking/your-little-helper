@@ -127,7 +127,7 @@ function showAuth(mode) {
     ${mode === 'up' && CFG.inviteOnly ? '<label class="fl">Invite code<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="80" placeholder="From the person who invited you"></label>' : ''}
     ${mode === 'up' ? '<label class="fl">Your first name<input name="name" autocomplete="given-name" required maxlength="40"></label>' : ''}
     ${mode !== 'reset' ? '<label class="fl">Email<input name="email" type="email" autocomplete="email" required></label>' : ''}
-    ${mode !== 'forgot' ? `<label class="fl">${mode === 'reset' ? 'New password' : 'Password'}<input name="pw" type="password" minlength="6" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}" required></label>` : ''}
+    ${mode !== 'forgot' ? `<label class="fl">${mode === 'reset' ? 'New password' : 'Password'}<input name="pw" type="password" minlength="${mode === 'in' ? 6 : 8}" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}" required></label>` : ''}
     <p class="err" id="authErr" role="alert"></p>
     <button class="btn pri" type="submit" style="min-height:50px">${{ in: 'Sign in', up: 'Create my journal', forgot: 'Send reset link', reset: 'Save password' }[mode]}</button>
   </form>
@@ -140,7 +140,7 @@ async function authSubmit(f) {
   const err = $('#authErr'), btn = f.querySelector('button[type=submit]'); err.textContent = '';
   const email = f.email ? f.email.value.trim() : '', pw = f.pw ? f.pw.value : '';
   if (f.email && !/^\S+@\S+\.\S+$/.test(email)) { err.textContent = 'That email doesn’t look right.'; return; }
-  if (f.pw && pw.length < 6) { err.textContent = 'Use at least 6 characters for the password.'; return; }
+  if (f.pw && pw.length < (authMode === 'in' ? 6 : 8)) { err.textContent = 'Use at least 8 characters for the password.'; return; }
   btn.disabled = true;
   try {
     const site = location.origin + location.pathname;
