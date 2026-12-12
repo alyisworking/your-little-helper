@@ -253,6 +253,11 @@ function parse(raw, opts = {}) {
   rm(/\s(?:every\s+weekday|on\s+weekdays|weekdays)\b/gi, () => setRep(1, 'weekday'));
   rm(/\s(?:every\s+(?:other|2|two)\s+weeks?|bi-?weekly|fortnightly)\b/gi, () => setRep(2, 'week'));
   rm(/\severy\s+(\d+|two|three|four)\s+(days?|weeks?|months?)\b/gi, (m, n, u) => setRep({ two: 2, three: 3, four: 4 }[n.toLowerCase()] || n, u.toLowerCase().replace(/s$/, '')));
+  const DAY = '(?:sun|mon|tues|tue|wed|weds|thurs|thur|thu|fri|sat)(?:day|nesday|rsday|sday|urday)?s?';
+  const dayIdx = w => WDN.findIndex(x => x.startsWith(w.toLowerCase().slice(0, 3)));
+  const setDays = m => { const ds = [...new Set((m.match(new RegExp(DAY, 'gi')) || []).map(dayIdx).filter(i => i >= 0))].sort((a, b) => a - b); if (ds.length < 2) return false; o.repeat = { n: 1, unit: 'days', days: ds }; if (!o.due) setDate(firstOn(ds, T)); };
+  rm(new RegExp(`\\s(?:every|each|on)\\s+${DAY}(?:\\s*(?:,|&|\\/|\\+|and|\\s)\\s*(?:and\\s+)?${DAY})+(?=[\\s,.;!?]|$)`, 'gi'), m => setDays(m));
+  rm(new RegExp(`\\s${DAY}(?:\\s*(?:\\/|&|\\+)\\s*${DAY})+(?=[\\s,.;!?]|$)`, 'gi'), m => setDays(m));
   rm(/\s(?:every|each)\s+(sun|mon|tues|tue|wed|weds|thurs|thur|thu|fri|sat)(?:day|nesday|rsday|sday|urday)?s?\b/gi, (m, d) => { setRep(1, 'week'); const i = WDN.findIndex(x => x.startsWith(d.toLowerCase().slice(0, 3))); if (!o.due) { const n = (i - T.getDay() + 7) % 7; setDate(plus(n)); } });
   rm(/\s(?:every\s+week|weekly|each\s+week)\b/gi, () => setRep(1, 'week'));
   rm(/\s(?:every\s+other\s+month)\b/gi, () => setRep(2, 'month'));
@@ -366,6 +371,7 @@ function repeatLabel(r) {
   if (!r) return '';
   const n = +r.n || 1;
   if (r.unit === 'weekday') return 'Every weekday';
+  if (r.unit === 'days') { const d = [...(r.days || [])].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)); if (d.join() === '1,2,3,4,5') return 'Every weekday'; if (d.join() === '6,0') return 'Every weekend'; if (d.length === 7) return 'Every day'; return 'Every ' + d.map(i => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][i]).join(', '); }
   if (n === 1) return { day: 'Every day', week: 'Every week', month: 'Every month', year: 'Every year' }[r.unit] || '';
   return `Every ${n} ${r.unit}s`;
 }
@@ -377,6 +383,7 @@ function nextDue(due, r, todayStr) {
   const step = () => {
     if (r.unit === 'day') d.setDate(d.getDate() + n);
     else if (r.unit === 'weekday') { do d.setDate(d.getDate() + 1); while ([0, 6].includes(d.getDay())); }
+    else if (r.unit === 'days') { const ds = (r.days && r.days.length) ? r.days : [d.getDay()]; do d.setDate(d.getDate() + 1); while (!ds.includes(d.getDay())); }
     else if (r.unit === 'week') d.setDate(d.getDate() + 7 * n);
     else if (r.unit === 'month') { const m = d.getMonth() + n, y = d.getFullYear(); const last = new Date(y, m + 1, 0).getDate(); d = new Date(y, m, Math.min(day0, last)); }
     else if (r.unit === 'year') d = new Date(d.getFullYear() + n, d.getMonth(), Math.min(day0, new Date(d.getFullYear() + n, d.getMonth() + 1, 0).getDate()));
@@ -385,8 +392,10 @@ function nextDue(due, r, todayStr) {
   step(); let guard = 0; while (d <= T && guard++ < 1000) step();
   return ymd(d);
 }
+// First date on or after "from" that falls on one of the given weekdays (0 = Sunday).
+function firstOn(days, from) { const d = new Date(from); d.setHours(0, 0, 0, 0); for (let i = 0; i < 7; i++) { if (days.includes(d.getDay())) return d; d.setDate(d.getDate() + 1); } return d; }
 const CAT_LIST = ['Job Application', 'Work', 'Bills', 'Paperwork', 'House Work', 'Errands', 'Emails & Messages', 'Calls', 'Appointments', 'School & Learning', 'Self-care', 'Plans & Events', 'Habits', 'Research', 'Other'];
 const CAT_COLOR = { 'Job Application': '#7b4fd0', 'Work': '#2f6fdf', 'Bills': '#d23b4e', 'Paperwork': '#b7791f', 'House Work': '#2b9a6a', 'Errands': '#e0702b', 'Emails & Messages': '#0b8ea3', 'Calls': '#0b8ea3', 'Appointments': '#c2417a', 'School & Learning': '#5c6bc0', 'Self-care': '#3aa17e', 'Plans & Events': '#d14b8f', 'Habits': '#e0702b', 'Research': '#6b7280', 'Other': '#8a8a8a' };
-const Brain = { repeatLabel, nextDue, cats: CAT_LIST, catColor: l => CAT_COLOR[l] || '#8a8a8a', parse, steps, toTemplate, describe, categorize: t => categorize(t).key, formatTitle, labelFor: k => ((CATS.find(c => c.key === k) || GENERIC).label) };
+const Brain = { firstOn: (days, from) => ymd(firstOn(days, from ? new Date(from + 'T00:00:00') : new Date())), repeatLabel, nextDue, cats: CAT_LIST, catColor: l => CAT_COLOR[l] || '#8a8a8a', parse, steps, toTemplate, describe, categorize: t => categorize(t).key, formatTitle, labelFor: k => ((CATS.find(c => c.key === k) || GENERIC).label) };
 if (typeof module !== 'undefined' && module.exports) module.exports = Brain; else root.Brain = Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

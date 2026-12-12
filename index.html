@@ -468,6 +468,9 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .step{display:flex;gap:8px;align-items:center}
 .step input[data-st=t]{flex:1}.step input[data-st=m]{width:70px;flex:none}
 .step.is-done input[data-st=t]{text-decoration:line-through;color:var(--mute)}
+.dayp{display:flex;gap:6px;flex-wrap:wrap}
+.dayp button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--soft);font-weight:700;cursor:pointer;color:var(--ink)}
+.dayp button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .stepf{display:flex;gap:8px}.stepf input[name=m]{width:70px;flex:none}
 #modal{position:fixed;inset:max(3vh,12px) 0 auto;margin:0 auto;width:min(640px,calc(100% - 24px));max-height:calc(100vh - 6vh);max-height:calc(100dvh - 6vh);overflow:auto;z-index:42}
 #modal[hidden]{display:none}

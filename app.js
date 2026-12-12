@@ -571,8 +571,9 @@ function renderDrawer() {
   <div class="fl">How much it matters${seg('dimp', [[1, 'A little'], [2, 'Some'], [3, 'A lot']], t.imp || 2)}</div>
   <div class="fl">Energy it takes${seg('den', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']], t.energy || 'med')}</div>
   ${catOf(t) === 'Bills' || +t.amount > 0 ? `<label class="fl">Amount<span class="cur"><span>$</span><input type="number" inputmode="decimal" step="0.01" min="0" data-f="amount" value="${+t.amount > 0 ? t.amount : ''}" placeholder="0.00"></span></label>` : ''}
-  <div class="g2"><label class="fl">Repeats<select data-f="repeat">${[['', 'Doesn\u2019t repeat'], ['1:day', 'Every day'], ['1:weekday', 'Every weekday'], ['1:week', 'Every week'], ['2:week', 'Every 2 weeks'], ['1:month', 'Every month'], ['3:month', 'Every 3 months'], ['1:year', 'Every year']].map(([v, l]) => `<option value="${v}"${(t.repeat ? t.repeat.n + ':' + t.repeat.unit : '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+  <div class="g2"><label class="fl">Repeats<select data-f="repeat">${[['', 'Doesn\u2019t repeat'], ['1:day', 'Every day'], ['1:weekday', 'Every weekday'], ['1:days', 'On certain days\u2026'], ['1:week', 'Every week'], ['2:week', 'Every 2 weeks'], ['1:month', 'Every month'], ['3:month', 'Every 3 months'], ['1:year', 'Every year']].map(([v, l]) => `<option value="${v}"${(t.repeat ? t.repeat.n + ':' + t.repeat.unit : '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
   <label class="fl">Link${t.link ? ` <a href="${esc(/^https?:\/\//i.test(t.link) ? t.link : 'https://' + t.link)}" target="_blank" rel="noopener" style="font-weight:700">Open \u2197</a>` : ''}<input type="url" inputmode="url" data-f="link" value="${esc(t.link || '')}" placeholder="Paste a course, doc or meeting link"></label></div>
+  ${t.repeat && t.repeat.unit === 'days' ? `<div class="fl">Repeat on<div class="dayp">${[1, 2, 3, 4, 5, 6, 0].map(i => `<button type="button" data-a="rday" data-v="${i}" aria-pressed="${(t.repeat.days || []).includes(i)}" aria-label="${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][i]}">${['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'][i]}</button>`).join('')}</div></div>` : ''}
   <div class="g2"><label class="fl">Category<select data-f="catName">${window.Brain.cats.map(c => `<option${c === catOf(t) ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label class="fl">Project (optional)<input data-f="project" list="projs" value="${esc(t.project)}"></label></div>
   <label class="fl">Notes<textarea data-f="notes" rows="3">${esc(t.notes)}</textarea></label>
   <div class="dh" style="margin-top:6px"><h3 style="margin:0">Tiny steps</h3>${(t.steps || []).length ? `<button class="btn ghost sm" data-a="savetpl">Save as my template</button>` : ''}</div>
@@ -931,6 +932,9 @@ document.addEventListener('click', e => {
     case 'deltpl': { const tp = { ...(S.set.templates || {}) }; delete tp[v]; S.set.templates = tp; saveSet(); renderSettings(); break; }
     case 'sTC': S.set.titleCase = v; saveSet(); renderSettings(); break;
     case 'game': openGame(v); break;
+    case 'rday': if (t && t.repeat) { const d = +v; let ds = [...(t.repeat.days || [])]; ds = ds.includes(d) ? ds.filter(x => x !== d) : [...ds, d]; if (!ds.length) { toast('Pick at least one day.'); break; } ds.sort((a, b) => a - b); t.repeat = { ...t.repeat, days: ds };
+      if (!t.due || !ds.includes(pYmd(t.due).getDay()) || t.due < today()) { t.due = window.Brain.firstOn(ds, today()); t.notified = false; }
+      saveTask(t); renderDrawer(); } break;
     case 'pushon': el.disabled = true; pushOn().then(() => { toast('Phone notifications are on.'); notify('You\u2019re in! \u{1F389}', 'Reminders will show up here. No more \u201COh no, that was due today?\u201D', 'test'); }).catch(e => toast(String(e && e.message) === 'denied' ? 'Notifications were blocked. You can allow them in your browser or phone settings.' : 'Couldn\u2019t turn them on. Try again in a moment.')).finally(() => { el.disabled = false; pushBanner(); if (!$('#modal').hidden) renderSettings(); }); break;
     case 'pushoff': pushOff().then(() => { toast('Turned off on this device.'); renderSettings(); }); break;
     case 'pushtest': pushTest().then(n => toast(n ? 'Test sent. It should pop up in a few seconds.' : 'Nothing was sent. Try turning notifications off and on again.')).catch(() => toast('Couldn\u2019t send a test right now.')); break;
@@ -950,7 +954,11 @@ document.addEventListener('change', e => {
     if (f === 'title') { v = v.trim(); if (!v) { el.value = t.title; return; } }
     if (f === 'est') { v = clampI(v, 5, 1440, 30); t.estSet = true; }
     if (f === 'remind') v = +v;
-    if (f === 'repeat') { const [n, u] = v.split(':'); v = u ? { n: +n, unit: u } : null; if (v && !t.due) t.due = today(); }
+    if (f === 'repeat') {
+      const [n, u] = v.split(':'); v = u ? { n: +n, unit: u } : null;
+      if (v && v.unit === 'days') { v.days = [t.due ? pYmd(t.due).getDay() : new Date().getDay()]; }
+      if (v && !t.due) t.due = today();
+    }
     if (f === 'link') { v = v.trim(); if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v; }
     if (f === 'amount') { v = Math.max(0, Math.round((parseFloat(v) || 0) * 100) / 100); if (t.done && S.money['b' + t.id]) saveMoney({ ...S.money['b' + t.id], amount: v }); }
     t[f] = v; if (['due', 'time', 'remind'].includes(f)) t.notified = false; saveTask(t); if (f === 'catName' || f === 'link' || f === 'repeat') renderDrawer(); return;
