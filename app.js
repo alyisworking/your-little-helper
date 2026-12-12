@@ -618,7 +618,7 @@ function drawTimer() {
   const ms = tm.paused ?? Math.max(0, tm.end - Date.now()), s = Math.ceil(ms / 1000);
   el.innerHTML = `<span class="tt">${pad(Math.floor(s / 60))}:${pad(s % 60)}</span><span class="tl">${esc(tm.label)}</span><button class="btn" data-a="tpause">${tm.paused != null ? 'Resume' : 'Pause'}</button><button class="btn" data-a="tplus">+5</button><button class="btn" data-a="tstop">Stop</button>`;
 }
-function timerTick() { const tm = S.timer; if (!tm || tm.ask || tm.paused != null) return; if (Date.now() >= tm.end) { tm.ask = true; LS.set('timer', tm); notify('Sprint done', 'Nice focus. Take a breath. Did you finish the step?'); } drawTimer(); }
+function timerTick() { const tm = S.timer; if (!tm || tm.ask || tm.paused != null) return; if (Date.now() >= tm.end) { tm.ask = true; LS.set('timer', tm); notify(pick(['Time’s up! ⏰', 'Ding ding ding! \u{1F514}', 'Sprint complete \u{1F3C1}', 'Look at you go \u{1F525}'], String(Date.now())), 'Did you finish the step? Take a break or ride the momentum.'); } drawTimer(); }
 
 // ---------------- notifications ----------------
 let actx = null;
@@ -642,15 +642,47 @@ function remTick() {
     const at = dueStamp(t) - (+t.remind) * 60000;
     if (now >= at && now - at < 12 * 3600e3) {
       const ns = nextStep(t); t.notified = true; saveTask(t, true);
-      notify(t.title, `${+t.remind ? (t.time ? 'Coming up at ' + fmtTime(t.time) : 'Due ' + fmtDue(t).txt.toLowerCase()) : 'It’s time'}. Smallest step: ${ns ? ns.t : 'just start for five minutes'}.`, 'task-' + t.id);
+      const key = `t:${t.id}:${t.remindAt}`, f = fmtDue(t).txt.replace(/^(Today|Tomorrow)/, m => m.toLowerCase());
+      notify(pick(TASK_TITLES, key).replace('{t}', t.title), `Due ${f || 'soon'}. ${ns ? `Tiny step: ${ns.t} (${+ns.m || 5} min).` : 'Just start for five minutes.'} ${pick(TASK_ENDS, key + 'e')}`, 'task-' + t.id);
     }
   }
   if (S.set.nudges) {
     const T = today(), win = a => { if (!a) return false; const [h, m] = a.split(':').map(Number); const x = new Date(); x.setHours(h, m, 0, 0); return now >= x.getTime() && now - x.getTime() < 2 * 3600e3; };
-    if (win(S.set.morning) && LS.get('nm', '') !== T) { LS.set('nm', T); const o = pickOne(); notify('Morning check-in', o ? `Your one thing today: ${o.t.title}. How’s your energy?` : 'Brain-dump what’s on your mind and it gets sorted for you.', 'morning'); }
-    if (win(S.set.evening) && LS.get('ne', '') !== T) { LS.set('ne', T); notify('Journal time', 'Two minutes: what went well today? Little joys count.', 'evening'); }
+    if (win(S.set.morning) && LS.get('nm', '') !== T) { LS.set('nm', T); const o = pickOne(); const [mt, lead] = pick(MORNING, T), q0 = stepQueue()[0]; void o; notify(mt, q0 ? `${lead} ${q0.st.t} (for ${q0.t.title}).` : 'Nothing on the list! Brain-dump what’s on your mind and pick one small thing.', 'morning'); }
+    if (win(S.set.evening) && LS.get('ne', '') !== T) { LS.set('ne', T); const [et, eb] = pick(EVENING, T); notify(et, eb, 'evening'); }
   }
 }
+
+// Cheeky, attention-grabbing copy. {t} = task title. One is picked per reminder so they don't repeat.
+const TASK_TITLES = [
+  "Stop doom scrolling. {t} is calling.", "Phone down. {t} time.", "Plot twist: you do {t} now.",
+  "Psst. {t} won't do itself.", "Your future self is begging: {t}", "This is your sign: {t}",
+  "Hey you. Yes, you. {t}", "Close the app you're scrolling. {t} is up.", "Tiny step alert \u{1F6A8} {t}",
+  "You vs. {t}. Round 1. Fight!", "Breaking news: {t} is due soon", "{t} is waiting. It's getting awkward.",
+  "Quick, before your brain wanders off: {t}", "Don't make {t} send a second notification.",
+  "Main character energy: {t}", "Reminder from your more organized self: {t}",
+  "One more video? No. {t}.", "Deadline's sneaking up \u{1F440} {t}", "Let's get this over with: {t}",
+  "5 minutes. That's all {t} needs."
+];
+const TASK_ENDS = [
+  "Then you can scroll guilt-free.", "Tiny step, big win.", "Go go go!", "You've got this.",
+  "Done is better than perfect.", "Future you says thanks.", "Start the timer, feel smug later.",
+  "Your to-do list will never see it coming.", "Just the first step. That's it.", "Dopamine is on the other side."
+];
+const MORNING = [
+  ["Rise and grind (gently) ☀️", "Before you open social media:"], ["Good morning, legend", "Today's main quest:"],
+  ["Coffee first. Then this. ☕", "Your first tiny step:"], ["Today's quest has arrived \u{1F5FA}️", "Level 1:"],
+  ["Don't open Instagram yet \u{1F645}", "Do this first:"], ["Wakey wakey, tasks are waiting", "Start small:"],
+  ["New day, who dis?", "First up:"]
+];
+const EVENING = [
+  ["Before you doom scroll in bed… \u{1F4D3}", "Two minutes in your journal: what went well today?"],
+  ["Journal o'clock \u{1F570}️", "Name one good thing from today. Little joys count."],
+  ["Your journal misses you", "Quick check-in: what went well, what got in the way?"],
+  ["Brain dump time \u{1F9E0}", "Empty your head onto the page so it can rest tonight."],
+  ["Plot twist: you did stuff today", "Write it down before you forget. Two minutes, tops."]
+];
+const pick = (arr, seed) => { let h = 0; for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return arr[h % arr.length]; };
 
 // ---------------- phone notifications (web push) ----------------
 const isIOS2 = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -782,8 +814,8 @@ document.addEventListener('click', e => {
     case 'skin': S.set.skin = v; applySkin(v); saveSet(); renderSettings(); break;
     case 'sN': S.set.todayN = +v; saveSet(); renderSettings(); renderAll(); break;
     case 'sSp': S.set.sprint = +v; saveSet(); renderSettings(); renderAll(); break;
-    case 'notif': (async () => { try { await Notification.requestPermission(); } catch {} renderSettings(); if (Notification.permission === 'granted') notify('Your Little Helper', 'Notifications are on.'); })(); break;
-    case 'notiftest': notify('Your Little Helper', 'This is what a reminder looks like.', 'test'); break;
+    case 'notif': (async () => { try { await Notification.requestPermission(); } catch {} renderSettings(); if (Notification.permission === 'granted') notify('Notifications: on \u2705', 'Now go do one tiny thing.'); })(); break;
+    case 'notiftest': notify('Stop doom scrolling. Your task is calling.', 'This is what a reminder looks like. Tiny step: breathe. Then go.', 'test'); break;
     case 'install': if (deferredInstall) { deferredInstall.prompt(); deferredInstall.userChoice.finally(() => { deferredInstall = null; $$('.installBtn').forEach(b => b.hidden = true); if (!$('#modal').hidden) renderSettings(); }); } else { $('#modal').hidden = false; $('#scrim').hidden = false; renderSettings(); } break;
     case 'copy': { const data = JSON.stringify({ tasks: Object.values(S.tasks), money: Object.values(S.money), settings: S.set }, null, 2); navigator.clipboard.writeText(data).then(() => toast('Copied your data.'), () => toast('Couldn’t copy here.')); break; }
     case 'calprev': case 'calnext': { const [y, m] = S.cal.split('-').map(Number); S.cal = ymd(new Date(y, m - 1 + (a === 'calnext' ? 1 : -1), 1)).slice(0, 7); renderCal(); break; }
@@ -820,7 +852,7 @@ document.addEventListener('click', e => {
     case 'deltpl': { const tp = { ...(S.set.templates || {}) }; delete tp[v]; S.set.templates = tp; saveSet(); renderSettings(); break; }
     case 'sTC': S.set.titleCase = v; saveSet(); renderSettings(); break;
     case 'game': openGame(v); break;
-    case 'pushon': el.disabled = true; pushOn().then(() => { toast('Phone notifications are on.'); notify('Your Little Helper', 'You\u2019re all set. Reminders will show up here.', 'test'); }).catch(e => toast(String(e && e.message) === 'denied' ? 'Notifications were blocked. You can allow them in your browser or phone settings.' : 'Couldn\u2019t turn them on. Try again in a moment.')).finally(() => { el.disabled = false; pushBanner(); if (!$('#modal').hidden) renderSettings(); }); break;
+    case 'pushon': el.disabled = true; pushOn().then(() => { toast('Phone notifications are on.'); notify('You\u2019re in! \u{1F389}', 'Reminders will show up here. No more \u201COh no, that was due today?\u201D', 'test'); }).catch(e => toast(String(e && e.message) === 'denied' ? 'Notifications were blocked. You can allow them in your browser or phone settings.' : 'Couldn\u2019t turn them on. Try again in a moment.')).finally(() => { el.disabled = false; pushBanner(); if (!$('#modal').hidden) renderSettings(); }); break;
     case 'pushoff': pushOff().then(() => { toast('Turned off on this device.'); renderSettings(); }); break;
     case 'pushtest': pushTest().then(n => toast(n ? 'Test sent. It should pop up in a few seconds.' : 'Nothing was sent. Try turning notifications off and on again.')).catch(() => toast('Couldn\u2019t send a test right now.')); break;
     case 'pushlater': LS.set('pushAsked', true); $('#pushAsk').hidden = true; break;

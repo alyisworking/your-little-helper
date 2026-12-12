@@ -12,6 +12,37 @@ const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const SITE = "https://alyisworking.github.io/your-little-helper/";
+// Cheeky, attention-grabbing copy. {t} = task title. One is picked per reminder so they don't repeat.
+const TASK_TITLES = [
+  "Stop doom scrolling. {t} is calling.", "Phone down. {t} time.", "Plot twist: you do {t} now.",
+  "Psst. {t} won't do itself.", "Your future self is begging: {t}", "This is your sign: {t}",
+  "Hey you. Yes, you. {t}", "Close the app you're scrolling. {t} is up.", "Tiny step alert \u{1F6A8} {t}",
+  "You vs. {t}. Round 1. Fight!", "Breaking news: {t} is due soon", "{t} is waiting. It's getting awkward.",
+  "Quick, before your brain wanders off: {t}", "Don't make {t} send a second notification.",
+  "Main character energy: {t}", "Reminder from your more organized self: {t}",
+  "One more video? No. {t}.", "Deadline's sneaking up \u{1F440} {t}", "Let's get this over with: {t}",
+  "5 minutes. That's all {t} needs."
+];
+const TASK_ENDS = [
+  "Then you can scroll guilt-free.", "Tiny step, big win.", "Go go go!", "You've got this.",
+  "Done is better than perfect.", "Future you says thanks.", "Start the timer, feel smug later.",
+  "Your to-do list will never see it coming.", "Just the first step. That's it.", "Dopamine is on the other side."
+];
+const MORNING = [
+  ["Rise and grind (gently) ☀️", "Before you open social media:"], ["Good morning, legend", "Today's main quest:"],
+  ["Coffee first. Then this. ☕", "Your first tiny step:"], ["Today's quest has arrived \u{1F5FA}️", "Level 1:"],
+  ["Don't open Instagram yet \u{1F645}", "Do this first:"], ["Wakey wakey, tasks are waiting", "Start small:"],
+  ["New day, who dis?", "First up:"]
+];
+const EVENING = [
+  ["Before you doom scroll in bed… \u{1F4D3}", "Two minutes in your journal: what went well today?"],
+  ["Journal o'clock \u{1F570}️", "Name one good thing from today. Little joys count."],
+  ["Your journal misses you", "Quick check-in: what went well, what got in the way?"],
+  ["Brain dump time \u{1F9E0}", "Empty your head onto the page so it can rest tonight."],
+  ["Plot twist: you did stuff today", "Write it down before you forget. Two minutes, tops."]
+];
+const pick = (arr: any[], seed: string) => { let h = 0; for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return arr[h % arr.length]; };
+
 
 async function config() {
   const { data } = await sb.from("push_config").select("*").eq("id", 1).single();
@@ -60,7 +91,7 @@ Deno.serve(async (req) => {
     const { data: u } = await sb.auth.getUser(token);
     if (!u?.user) return json({ error: "sign in first" }, 401);
     const { data: subs } = await sb.from("push_subs").select("endpoint,keys").eq("user_id", u.user.id);
-    const n = await sendTo(subs || [], { title: "Your Little Helper", body: "Notifications are working. Reminders will show up here.", tag: "test", url: "./#today" });
+    const n = await sendTo(subs || [], { title: "Testing, testing \u{1F3A4}", body: "If you can read this, notifications work. Now go do one tiny thing.", tag: "test", url: "./#today" });
     return json({ sent: n });
   }
 
@@ -85,7 +116,8 @@ Deno.serve(async (req) => {
     const t = r.data; if (!t || t.done) continue;
     const tz = byUser.get(r.user_id)![0].tz || "America/Vancouver";
     const next = (t.steps || []).find((s: any) => !s.done);
-    await once(r.user_id, `t:${r.id}:${t.remindAt}`, { title: t.title, body: [dueText(t, tz, now), next ? `Next tiny step: ${next.t}` : "Start with just five minutes."].filter(Boolean).join(" "), tag: "task-" + r.id, url: "./#today" });
+    const key = `t:${r.id}:${t.remindAt}`;
+    await once(r.user_id, key, { title: pick(TASK_TITLES, key).replace("{t}", t.title), body: [dueText(t, tz, now), next ? `Tiny step: ${next.t} (${next.m || 5} min).` : "Just start for five minutes.", pick(TASK_ENDS, key + "e")].filter(Boolean).join(" "), tag: "task-" + r.id, url: "./#today" });
   }
 
   // 2) Morning and evening nudges, in each person's own time zone.
@@ -99,9 +131,10 @@ Deno.serve(async (req) => {
       const { data: ts } = await sb.from("tasks").select("data").eq("user_id", s.user_id).lte("data->>due", L.date).neq("data->>due", "");
       const open = (ts || []).map((x: any) => x.data).filter((t: any) => t && !t.done && t.due).sort((a: any, b: any) => a.due.localeCompare(b.due) || (b.imp || 2) - (a.imp || 2));
       const first = open[0], step = first && (first.steps || []).find((x: any) => !x.done);
-      await once(s.user_id, "morning:" + L.date, { title: "Good morning", body: open.length ? `${open.length} task${open.length > 1 ? "s" : ""} due today or earlier. First tiny step: ${step ? step.t : first.title}` : "Nothing due today. Brain-dump what's on your mind and pick one small thing.", tag: "morning", url: "./#today" });
+      const [mt, lead] = pick(MORNING, L.date);
+      await once(s.user_id, "morning:" + L.date, { title: mt, body: open.length ? `${lead} ${step ? step.t : first.title}. (${open.length} thing${open.length > 1 ? "s" : ""} due today.)` : "Nothing due today! Brain-dump what's on your mind and pick one small thing.", tag: "morning", url: "./#today" });
     }
-    if (inWindow(st.evening || "20:30")) await once(s.user_id, "evening:" + L.date, { title: "Journal time", body: "Two minutes: what went well today? Little joys count.", tag: "evening", url: "./#journal" });
+    if (inWindow(st.evening || "20:30")) { const [et, eb] = pick(EVENING, L.date); await once(s.user_id, "evening:" + L.date, { title: et, body: eb, tag: "evening", url: "./#journal" }); }
   }
 
   if (Math.random() < 0.02) await sb.from("push_log").delete().lt("sent_at", new Date(now - 30 * 864e5).toISOString());
