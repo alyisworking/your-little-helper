@@ -110,6 +110,7 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
       <li><svg class="ico"><use href="#i-cal"/></svg>Calendar, reminders and focus sprints</li>
       <li><svg class="ico"><use href="#i-break"/></svg>A break room for two-minute resets</li>
     </ul>
+    <p class="small mute" style="margin:16px 0 0">Free to use. Your journal is private to your account.</p>
   </div>
   <div class="card authcard tape" id="authCard"></div>
 </section>
@@ -172,6 +173,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
     <a class="nv" href="#breaks" data-v="breaks"><svg class="ico"><use href="#i-break"/></svg>Break room</a>
     <div class="foot">
       <button class="nv installBtn" data-a="install" hidden><svg class="ico"><use href="#i-logo"/></svg>Install the app</button>
+      <button class="nv" data-a="share"><svg class="ico"><use href="#i-star"/></svg>Share with friends</button>
       <button class="nv" data-a="settings"><svg class="ico"><use href="#i-set"/></svg>Themes &amp; settings</button>
       <div class="who" id="who"></div>
     </div>
@@ -447,6 +449,11 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .sw .pv i{width:16px;height:16px;border-radius:50%}
 .sw .pv b{flex:1;height:22px;border-radius:5px}
 .trow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cedit{margin-top:12px;border:1.5px dashed var(--line);border-radius:14px;padding:14px}
+.cpicks{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+.cpick{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;background:var(--soft);border-radius:12px;padding:6px 10px;cursor:pointer}
+.cpick input{width:34px;height:34px;min-height:0;padding:0;border:2px solid var(--paper);border-radius:50%;overflow:hidden;cursor:pointer;flex:none;box-shadow:0 0 0 1px var(--line)}
+.cpick input::-webkit-color-swatch-wrapper{padding:0}.cpick input::-webkit-color-swatch{border:0;border-radius:50%}.cpick input::-moz-color-swatch{border:0;border-radius:50%}
 .trow input[type=time]{width:auto}
 .trow input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--acc)}
 #timer{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:45;background:var(--ink);color:var(--paper);border-radius:999px;padding:8px 10px 8px 20px;display:flex;align-items:center;gap:10px;box-shadow:0 12px 30px #0005;max-width:calc(100% - 20px)}

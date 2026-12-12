@@ -585,7 +585,8 @@ async function renderSettings() {
   const ps = await pushState();
   m.innerHTML = `<div class="dh"><h2>Themes &amp; settings</h2><button class="btn ghost" data-a="close">Close</button></div>
   <div class="set">
-    <div><h3>Theme</h3><div class="sw">${SKINS.map(([k, l, bg, p, a]) => `<button data-a="skin" data-v="${k}" aria-pressed="${st.skin === k}"><div class="pv" style="background:${bg}"><b style="background:${p}"></b><i style="background:${a}"></i></div>${l}</button>`).join('')}</div></div>
+    <div><h3>Theme</h3><div class="sw">${SKINS.map(([k, l, bg, p, a]) => `<button data-a="skin" data-v="${k}" aria-pressed="${st.skin === k}"><div class="pv" style="background:${bg}"><b style="background:${p}"></b><i style="background:${a}"></i></div>${l}</button>`).join('')}${(() => { const c = { ...CUSTOM_DEF, ...(st.custom || {}) }; return `<button data-a="skin" data-v="custom" aria-pressed="${st.skin === 'custom'}"><div class="pv" style="background:${c.bg}"><b style="background:${c.paper}"></b><i style="background:${c.acc}"></i></div>Make your own</button>`; })()}</div>${st.skin === 'custom' ? customEditor() : ''}</div>
+    <div><h3>Share with friends</h3><p class="small" style="margin:0 0 8px">Anyone with the link can make their own free account. Everything they add is private to their account, so other people using the app can\u2019t see it.</p><div class="acts"><button class="btn pri" data-a="share">Share the app</button><button class="btn" data-a="copylink">Copy link</button></div></div>
     <div><h3>Tidy my task titles</h3>${seg('sTC', [['title', 'Pay Telus Bill'], ['sentence', 'Pay Telus bill'], ['asis', 'Keep what I typed']], st.titleCase || 'title')}</div>
     <div><h3>My step templates</h3>${Object.keys(st.templates || {}).length ? Object.entries(st.templates).map(([k, v]) => `<div class="trow" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(window.Brain.labelFor(k) || 'Other tasks')}</b> <span class="mute small">${v.length} steps</span></span><button class="btn ghost sm" data-a="deltpl" data-v="${esc(k)}">Remove</button></div>`).join('') : '<p class="small mute" style="margin:0">None yet. Open a task, edit its steps the way you like, then tap “Save as my template”. Similar tasks will use your steps from then on.</p>'}</div>
     <div><h3>Monthly budget (optional)</h3><label class="cur" style="max-width:220px"><span>$</span><input type="number" inputmode="decimal" min="0" step="10" data-s="budget" value="${+st.budget > 0 ? st.budget : ''}" placeholder="e.g. 1500"></label><p class="small mute" style="margin:6px 0 0">Shows how your paid bills and logged spending compare, on the Today page.</p></div>
@@ -746,10 +747,72 @@ function burst(el) {
     document.body.appendChild(s); setTimeout(() => s.remove(), 950);
   }
 }
+// ---- "Make your own" theme: a few choices, the rest of the palette is worked out from them
+const CUSTOM_DEF = { bg: '#f9d3e1', paper: '#fffbf8', ink: '#33192a', acc: '#d4243d', acc2: '#3a68d1', pattern: 'stars', font: 'Plus Jakarta Sans', radius: 16 };
+const FONTS = ['Plus Jakarta Sans', 'Nunito', 'Lexend', 'Atkinson Hyperlegible', 'DM Sans', 'Quicksand', 'Fredoka', 'Lora'];
+const PATTERNS = [['none', 'Plain'], ['stars', 'Stars'], ['hearts', 'Hearts'], ['dots', 'Dots'], ['grid', 'Grid'], ['stripes', 'Stripes'], ['gingham', 'Gingham'], ['waves', 'Waves']];
+const hex = h => { h = String(h || '').replace('#', ''); if (h.length === 3) h = h.split('').map(c => c + c).join(''); const n = parseInt(h, 16); return isNaN(n) ? [0, 0, 0] : [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const toHex = a => '#' + a.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+const mixC = (a, b, t) => { const x = hex(a), y = hex(b); return toHex(x.map((v, i) => v * (1 - t) + y[i] * t)); };
+const lumC = h => { const [r, g, b] = hex(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+const contrastC = (a, b) => { const x = lumC(a), y = lumC(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+function customVars(c) {
+  c = { ...CUSTOM_DEF, ...(c || {}) };
+  const dark = lumC(c.bg) < .2, tint = mixC(c.acc, c.bg, .72), enc = s => encodeURIComponent(s);
+  const pat = {
+    none: ['none', 'auto'],
+    stars: [`url("data:image/svg+xml,${enc(`<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72'><g fill='${tint}'><path d='M18 7l2.6 5.4 6 .8-4.4 4.1 1.1 5.9L18 20.3l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z'/><path d='M54 43l2.6 5.4 6 .8-4.4 4.1 1.1 5.9L54 56.3l-5.3 2.9 1.1-5.9-4.4-4.1 6-.8z'/></g></svg>`)}")`, '72px 72px'],
+    hearts: [`url("data:image/svg+xml,${enc(`<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><g fill='${tint}'><path d='M16 24s-8-5-8-10.5A4.5 4.5 0 0 1 16 11a4.5 4.5 0 0 1 8 2.5C24 19 16 24 16 24z'/><path d='M48 56s-8-5-8-10.5A4.5 4.5 0 0 1 48 43a4.5 4.5 0 0 1 8 2.5C56 51 48 56 48 56z'/></g></svg>`)}")`, '64px 64px'],
+    dots: [`radial-gradient(${tint} 1.6px, transparent 2px)`, '22px 22px'],
+    grid: [`linear-gradient(${tint} 1px, transparent 1px), linear-gradient(90deg, ${tint} 1px, transparent 1px)`, '26px 26px'],
+    stripes: [`repeating-linear-gradient(45deg, ${tint} 0 2px, transparent 2px 18px)`, 'auto'],
+    gingham: [`linear-gradient(90deg, ${tint}88 50%, transparent 50%), linear-gradient(${tint}88 50%, transparent 50%)`, '26px 26px'],
+    waves: [`url("data:image/svg+xml,${enc(`<svg xmlns='http://www.w3.org/2000/svg' width='60' height='24'><path d='M0 12q15-10 30 0t30 0' fill='none' stroke='${tint}' stroke-width='2'/></svg>`)}")`, '60px 24px']
+  }[c.pattern] || ['none', 'auto'];
+  const onacc = contrastC('#ffffff', c.acc) >= contrastC('#161616', c.acc) ? '#ffffff' : '#161616';
+  return { dark, vars: { '--bg': c.bg, '--paper': c.paper, '--ink': c.ink, '--acc': c.acc, '--acc2': c.acc2, '--c3': dark ? '#f2c14e' : '#c4860f', '--mute': mixC(c.ink, c.paper, .42), '--soft': mixC(c.acc, c.paper, .9), '--line': mixC(c.ink, c.paper, .86), '--tape': c.acc + '55', '--onacc': onacc, '--pat': pat[0], '--ps': pat[1], '--f': `'${c.font}', system-ui, -apple-system, 'Segoe UI', sans-serif`, '--r': (+c.radius || 16) + 'px' } };
+}
+function loadFont(f) {
+  if (!f || f === 'Plus Jakarta Sans') return;
+  const id = 'font-' + f.replace(/\W/g, ''); if (document.getElementById(id)) return;
+  const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet';
+  const w = f === 'Atkinson Hyperlegible' ? '400;700' : /^(Quicksand|Fredoka|Lora)$/.test(f) ? '400;500;600;700' : '400;500;600;700;800';
+  l.href = `https://fonts.googleapis.com/css2?family=${f.replace(/ /g, '+')}:wght@${w}&display=swap`;
+  document.head.appendChild(l);
+}
+const CUSTOM_KEYS = ['--bg', '--paper', '--ink', '--acc', '--acc2', '--c3', '--mute', '--soft', '--line', '--tape', '--onacc', '--pat', '--ps', '--f', '--r'];
 function applySkin(k) {
-  if (!SKINS.some(s => s[0] === k)) k = 'scrapbook';
-  document.documentElement.dataset.skin = k;
-  const sk = SKINS.find(s => s[0] === k); const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = sk[2];
+  const root = document.documentElement;
+  CUSTOM_KEYS.forEach(p => root.style.removeProperty(p)); root.style.removeProperty('color-scheme');
+  let bg;
+  if (k === 'custom') {
+    const c = S.set.custom || LS.get('customTheme', null) || CUSTOM_DEF, cv = customVars(c);
+    root.dataset.skin = 'custom'; for (const [p, v] of Object.entries(cv.vars)) root.style.setProperty(p, v);
+    root.style.colorScheme = cv.dark ? 'dark' : 'light'; loadFont(c.font); bg = c.bg; LS.set('customTheme', c);
+  } else {
+    if (!SKINS.some(s => s[0] === k)) k = 'scrapbook';
+    root.dataset.skin = k; bg = SKINS.find(s => s[0] === k)[2];
+  }
+  const tc = document.querySelector('meta[name=theme-color]'); if (tc) tc.content = bg;
+}
+let customSave = null;
+function setCustom(patch, rerender) {
+  S.set.custom = { ...CUSTOM_DEF, ...(S.set.custom || {}), ...patch }; S.set.skin = 'custom'; applySkin('custom');
+  clearTimeout(customSave); customSave = setTimeout(saveSet, 500);
+  if (rerender) renderSettings();
+}
+function customEditor() {
+  const c = { ...CUSTOM_DEF, ...(S.set.custom || {}) };
+  FONTS.forEach(loadFont);
+  const col = (k, l) => `<label class="cpick"><input type="color" data-cc="${k}" value="${esc(c[k])}"><span>${l}</span></label>`;
+  const warn = contrastC(c.ink, c.paper) < 4.5 ? '<p class="small" style="color:var(--acc);margin:8px 0 0">Heads up: the text colour is hard to read on the card colour. Try a darker text or a lighter card.</p>' : '';
+  return `<div class="cedit">
+    <div class="cpicks">${col('bg', 'Background')}${col('paper', 'Cards')}${col('ink', 'Text')}${col('acc', 'Main colour')}${col('acc2', 'Second colour')}</div>${warn}
+    <h3 style="margin-top:14px">Pattern</h3>${seg('cpat', PATTERNS, c.pattern)}
+    <h3 style="margin-top:14px">Font</h3><div class="seg">${FONTS.map(f => `<button type="button" data-a="cfont" data-v="${esc(f)}" aria-pressed="${f === c.font}" style="font-family:'${esc(f)}',sans-serif">${esc(f === 'Atkinson Hyperlegible' ? 'Atkinson (easy to read)' : f === 'Lexend' ? 'Lexend (easy to read)' : f)}</button>`).join('')}</div>
+    <h3 style="margin-top:14px">Corners</h3>${seg('crad', [[4, 'Sharp'], [16, 'Soft'], [26, 'Extra round']], c.radius)}
+    <div class="acts" style="margin-top:14px"><button class="btn sm" data-a="cfrom">Start from a theme above</button><button class="btn ghost sm" data-a="creset">Reset</button></div>
+  </div>`;
 }
 const VIEWS = ['today', 'tasks', 'calendar', 'journal', 'breaks'];
 function route() {
@@ -811,7 +874,14 @@ document.addEventListener('click', e => {
     case 'showdone': S.showDone = !S.showDone; renderAll(); break;
     case 'close': closeAll(); break;
     case 'settings': $('#modal').hidden = false; $('#scrim').hidden = false; renderSettings(); break;
-    case 'skin': S.set.skin = v; applySkin(v); saveSet(); renderSettings(); break;
+    case 'skin': if (v !== 'custom') S.set.lastPreset = v; else if (S.set.skin !== 'custom') S.set.lastPreset = S.set.skin; S.set.skin = v; if (v === 'custom' && !S.set.custom) S.set.custom = { ...CUSTOM_DEF }; applySkin(v); saveSet(); renderSettings(); break;
+    case 'cpat': setCustom({ pattern: v }, true); break;
+    case 'cfont': setCustom({ font: v }, true); break;
+    case 'crad': setCustom({ radius: +v }, true); break;
+    case 'creset': setCustom({ ...CUSTOM_DEF }, true); break;
+    case 'cfrom': { const prev = S.set.lastPreset || 'scrapbook', cs = getComputedStyle(document.documentElement); applySkin(prev); const g = n => cs.getPropertyValue(n).trim(); const pick = { bg: g('--bg'), paper: g('--paper'), ink: g('--ink'), acc: g('--acc'), acc2: g('--acc2') }; for (const k in pick) { if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(pick[k])) pick[k] = toHex(hex(pick[k])); else delete pick[k]; } setCustom(pick, true); toast(`Copied the colours from ${(SKINS.find(s => s[0] === prev) || [0, 'Scrapbook'])[1]}. Now make it yours.`); break; }
+    case 'share': { const url = location.origin + location.pathname, text = 'I\u2019m using Your Little Helper, an ADHD-friendly planner that breaks tasks into tiny steps. Make your own free (and private) account:'; if (navigator.share) navigator.share({ title: 'Your Little Helper', text, url }).catch(() => {}); else navigator.clipboard.writeText(text + ' ' + url).then(() => toast('Invite copied. Paste it anywhere.'), () => toast(url)); break; }
+    case 'copylink': navigator.clipboard.writeText(location.origin + location.pathname).then(() => toast('Link copied.'), () => toast(location.origin + location.pathname)); break;
     case 'sN': S.set.todayN = +v; saveSet(); renderSettings(); renderAll(); break;
     case 'sSp': S.set.sprint = +v; saveSet(); renderSettings(); renderAll(); break;
     case 'notif': (async () => { try { await Notification.requestPermission(); } catch {} renderSettings(); if (Notification.permission === 'granted') notify('Notifications: on \u2705', 'Now go do one tiny thing.'); })(); break;
@@ -865,6 +935,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target;
+  if (el.dataset.cc) { renderSettings(); return; }
   if (el.dataset.f) {
     const t = S.tasks[S.openId]; if (!t) return; const f = el.dataset.f; let v = el.value;
     if (f === 'title') { v = v.trim(); if (!v) { el.value = t.title; return; } }
@@ -878,7 +949,7 @@ document.addEventListener('change', e => {
   if (el.id === 'pf') { S.pf = el.value; renderAll(); }
   if (el.closest && el.closest('#more')) preview();
 });
-document.addEventListener('input', e => { const el = e.target; if (el.id === 'qaIn' || (el.closest && el.closest('#more'))) preview(); if (el.dataset.j && S.j) { S.j[el.dataset.j] = el.value; saveJ(); } if (el.id === 'q') { S.q = el.value; renderAll(); } });
+document.addEventListener('input', e => { const el = e.target; if (el.dataset.cc) { setCustom({ [el.dataset.cc]: el.value }); return; } if (el.id === 'qaIn' || (el.closest && el.closest('#more'))) preview(); if (el.dataset.j && S.j) { S.j[el.dataset.j] = el.value; saveJ(); } if (el.id === 'q') { S.q = el.value; renderAll(); } });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && (!$('#drawer').hidden || !$('#modal').hidden)) closeAll();
   if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !$('#shell').hidden && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); scrollTo({ top: 0 }); $('#qaIn').focus(); }

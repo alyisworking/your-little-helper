@@ -12,7 +12,8 @@ An ADHD-friendly planner journal. It's a website that anyone can add to their ph
 - **Quote of the day** at the top of the Today page: 365 quotes, one for each day of the year, the same for everyone on a given date. To refresh for a new year, replace the list in `quotes.js`.
 - **Calendar, Journal** (mood, little joys, reflection) and **reminders.**
 - **Break room:** a daily colouring page, memory match, word of the day, bubble wrap, and a one-minute breathing exercise.
-- **12 themes:** Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
+- **Make your own theme:** pick your own background, card, text and accent colours, a pattern (stars, hearts, dots, grid, stripes, gingham, waves or plain), a font (including two easy-to-read ones, Lexend and Atkinson Hyperlegible) and corner shape. Changes show as you pick.
+- **12 ready-made themes:** Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
 - **Accounts:** email and password. Each person's journal is private to them and syncs across their devices.
 
 It runs on two free services: **Supabase** (database and logins) and **GitHub Pages** (hosting).
@@ -46,6 +47,17 @@ Without this, the app uses its own built-in rules and step templates (see `parse
 4. In `config.js`, change `ai: false` to `ai: true`.
 
 Only signed-in users can call the function, and it builds its own prompts, so your key can't be used for anything else.
+
+## Sharing it with other people
+Anyone can use it once it's live. Send them the link, or use **Share with friends** in the app. Each person creates their own free account, and every journal, task, step and money entry is tied to that account. The database rules (row-level security) mean people using the app can never see each other's data.
+
+Before you share widely:
+1. In Supabase, go to **Authentication > Sign In / Providers > Email** and turn **off** "Confirm email". Supabase's free email sender only sends a few emails an hour, so confirmation emails would stop new people from joining. (Password-reset emails still use it, which is fine at small scale. For a bigger group, add your own email sender under **Authentication > Emails > SMTP Settings**.)
+2. Make sure **Authentication > URL Configuration** has your GitHub Pages address as the Site URL and a Redirect URL (see step 1 of setup).
+3. As the owner of the Supabase project, you can see everyone's data in the Supabase dashboard. Be upfront about that with the people you invite.
+4. Free plan limits are generous for friends and family: 50,000 monthly active users and 500 MB of data.
+
+Anyone who wants their own separate copy can also copy this repository and follow the setup steps with their own Supabase project.
 
 ## Good to know
 - **Phone notifications:** in Themes & settings, tap **Turn on phone notifications** on each device. Supabase checks every minute and sends task reminders (set per task under "Remind me"), a morning nudge with your first tiny step, and an evening journal reminder, even when the app is closed. On iPhone, add the app to your Home Screen first (Safari > Share > Add to Home Screen) and turn notifications on from the installed app; this needs iOS 16.4 or later.
