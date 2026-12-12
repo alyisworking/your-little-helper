@@ -15,7 +15,11 @@ create or replace function public.check_invite_code() returns trigger
   language plpgsql security definer set search_path = public
 as $$
 begin
-  if not exists (select 1 from public.invite where lower(code) = lower(trim(coalesce(new.raw_user_meta_data->>'invite_code', '')))) then
+  if not exists (
+    select 1 from public.invite
+    where regexp_replace(lower(trim(code)), '\s+', ' ', 'g')
+        = regexp_replace(lower(trim(coalesce(new.raw_user_meta_data->>'invite_code', ''))), '\s+', ' ', 'g')
+  ) then
     raise exception 'INVITE_CODE_INVALID';
   end if;
   new.raw_user_meta_data := new.raw_user_meta_data - 'invite_code';   -- don't keep the code on the account
