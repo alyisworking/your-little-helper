@@ -53,22 +53,11 @@ Without this, the app uses its own built-in rules and step templates (see `parse
 Only signed-in users can call the function, and it builds its own prompts, so your key can't be used for anything else.
 
 ## Privacy: invite only
-- **Only people with the invite code can sign up.** The code is checked inside the database when an account is created, so it can't be skipped, and it's never stored on the account. Change it any time with `update public.invite set code = 'your-new-code';` in Supabase > SQL Editor (see `supabase/invite-only.sql`). Existing accounts keep working.
+- **Each person needs their own one-time invite code to sign up.** Make codes under **Invite people** in the app, which only the owner can see. A code stops working once someone uses it, so it can't be passed on, and the list shows who used which code. The check happens inside the database, so it can't be skipped. Setup: `supabase/invite-only.sql`.
 - **Each person sees only their own data.** Row-level security on every table (tasks, journal, money, settings, notification devices) only lets a signed-in person read or change their own rows. People who aren't signed in can't read anything.
 - **No "try without an account"** while `inviteOnly` is on in `config.js`.
 - The website's code is public on GitHub Pages, but it contains no one's data: everything lives in Supabase behind a sign-in.
 - As the owner of the Supabase project, you can see all data in the Supabase dashboard.
-
-## Sharing it with other people
-Send them the link and your invite code, or use **Share with friends** in the app (paste your code into the box there and it's added to the invite message). Each person creates their own free account, and every journal, task, step and money entry is tied to that account. The database rules (row-level security) mean people using the app can never see each other's data.
-
-Before you share widely:
-1. In Supabase, go to **Authentication > Sign In / Providers > Email** and turn **off** "Confirm email". Supabase's free email sender only sends a few emails an hour, so confirmation emails would stop new people from joining. (Password-reset emails still use it, which is fine at small scale. For a bigger group, add your own email sender under **Authentication > Emails > SMTP Settings**.)
-2. Make sure **Authentication > URL Configuration** has your GitHub Pages address as the Site URL and a Redirect URL (see step 1 of setup).
-3. As the owner of the Supabase project, you can see everyone's data in the Supabase dashboard. Be upfront about that with the people you invite.
-4. Free plan limits are generous for friends and family: 50,000 monthly active users and 500 MB of data.
-
-Anyone who wants their own separate copy can also copy this repository and follow the setup steps with their own Supabase project.
 
 ## Good to know
 - **Phone notifications:** in Themes & settings, tap **Turn on phone notifications** on each device. Supabase checks every minute and sends task reminders (set per task under "Remind me"), a morning nudge with your first tiny step, and an evening journal reminder, even when the app is closed. On iPhone, add the app to your Home Screen first (Safari > Share > Add to Home Screen) and turn notifications on from the installed app; this needs iOS 16.4 or later.

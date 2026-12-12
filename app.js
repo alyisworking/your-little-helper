@@ -167,7 +167,8 @@ async function authSubmit(f) {
 async function startCloud(user) {
   S.mode = 'cloud'; S.user = user; LS.set('localMode', false);
   $('#boot').hidden = false; $('#auth').hidden = true;
-  const [t, s, mo] = await Promise.all([sb.from('tasks').select('data'), sb.from('settings').select('data').maybeSingle(), sb.from('money').select('data')]);
+  const [t, s, mo, ad] = await Promise.all([sb.from('tasks').select('data'), sb.from('settings').select('data').maybeSingle(), sb.from('money').select('data'), CFG.inviteOnly ? sb.rpc('is_admin') : Promise.resolve({ data: true })]);
+  S.admin = !!(ad && ad.data);
   S.money = {}; if (!mo.error) for (const r of (mo.data || [])) if (r.data && r.data.id) S.money[r.data.id] = r.data;
   if (t.error || s.error) { $('#boot').hidden = true; toast('Couldn’t load your journal. Check your connection and refresh.'); }
   S.tasks = {}; for (const r of (t.data || [])) if (r.data && r.data.id) S.tasks[r.data.id] = r.data;
@@ -179,12 +180,13 @@ async function startCloud(user) {
   if (n && !Object.keys(S.tasks).length) toast(`You have ${n} task${n > 1 ? 's' : ''} saved on this device.`, { label: 'Move them in', fn: () => { for (const x of Object.values(local)) saveTask(x, true); LS.del('tasks'); renderAll(); toast('Moved into your account.'); } }, 15000);
 }
 function startLocal() {
-  S.mode = 'local'; S.user = null;
+  S.mode = 'local'; S.user = null; S.admin = !CFG.inviteOnly;
   S.set = { ...DEF, ...LS.get('settings', {}) }; S.tasks = LS.get('tasks', {}); S.money = LS.get('money', {});
   applySkin(S.set.skin); showShell();
 }
 function showShell() {
   $('#boot').hidden = true; $('#auth').hidden = true; $('#shell').hidden = false;
+  $$('.nv[data-a="share"]').forEach(b => { b.hidden = !!CFG.inviteOnly && !S.admin; if (CFG.inviteOnly) b.lastChild.textContent = 'Invite people'; });
   const name = S.user && S.user.user_metadata && S.user.user_metadata.name;
   $('#who').textContent = cloud() ? (name ? name + ' · ' : '') + (S.user.email || '') : 'Saved on this device';
   route(); loadJ(S.jDate); setTimeout(remTick, 3000);
@@ -697,6 +699,20 @@ function closeAsk() { $('#ask').hidden = true; if ($('#drawer').hidden && $('#mo
 function closeAll() { $('#ask').hidden = true; closeMore(); S.openId = null; $('#drawer').hidden = true; $('#modal').hidden = true; $('#scrim').hidden = true; delete $('#drawer').dataset.id; }
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) && !window.MSStream;
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const INV_A = ['sunny', 'cozy', 'brave', 'tiny', 'happy', 'gentle', 'lucky', 'calm', 'sparkly', 'mellow', 'bouncy', 'kind', 'witty', 'cheery', 'snug', 'bright'];
+const INV_B = ['otter', 'panda', 'fox', 'koala', 'robin', 'turtle', 'bunny', 'owl', 'hedgehog', 'seal', 'llama', 'duck', 'moth', 'frog', 'bee', 'whale'];
+function newInviteCode() { const r = crypto.getRandomValues(new Uint32Array(3)); return `${INV_A[r[0] % INV_A.length]}-${INV_B[r[1] % INV_B.length]}-${1000 + r[2] % 9000}`; }
+const inviteText = c => `Here\u2019s your invite to Your Little Helper, an ADHD-friendly planner that breaks tasks into tiny steps. Your personal invite code is ${c} (it works once).`;
+async function renderInvites() {
+  const m = $('#modal');
+  if (!S.admin || !cloud()) { m.innerHTML = '<div class="dh"><h2>Invite people</h2><button class="btn ghost" data-a="close">Close</button></div><p>Only the owner can invite people.</p>'; return; }
+  const { data, error } = await sb.from('invite_codes').select('*').order('created_at', { ascending: false });
+  const rows = (data || []).map(r => `<div class="inv${r.used_at ? ' used' : ''}"><div><code>${esc(r.code)}</code>${r.note ? ` <span class="small">for <b>${esc(r.note)}</b></span>` : ''}<div class="small mute">${r.used_at ? `Used ${new Date(r.used_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}${r.used_email ? ' by ' + esc(r.used_email) : ''}` : 'Not used yet'}</div></div>${r.used_at ? '' : `<div class="acts"><button class="btn sm pri" data-a="sendinv" data-v="${esc(r.code)}">Send</button><button class="btn sm" data-a="copyinv" data-v="${esc(r.code)}">Copy</button><button class="btn sm ghost" data-a="delinv" data-v="${esc(r.code)}" aria-label="Delete code">Delete</button></div>`}</div>`).join('');
+  m.innerHTML = `<div class="dh"><h2>Invite people</h2><button class="btn ghost" data-a="close">Close</button></div>
+  <p class="small" style="margin:0 0 12px">Each code lets one person make an account, then it stops working, so it can\u2019t be passed on. Only you can see this page.</p>
+  <div class="invnew"><input id="invNote" maxlength="40" placeholder="Who\u2019s it for? e.g. Maya" enterkeyhint="done"><button class="btn pri" data-a="mkinv">Make a code</button></div>
+  ${error ? '<p class="small" style="color:var(--acc)">Couldn\u2019t load your codes. Check your connection.</p>' : rows ? `<div class="invl">${rows}</div>` : '<p class="small mute">No codes yet.</p>'}`;
+}
 async function renderSettings() {
   const st = S.set, m = $('#modal');
   const np = 'Notification' in window ? Notification.permission : 'unsupported';
@@ -704,7 +720,7 @@ async function renderSettings() {
   m.innerHTML = `<div class="dh"><h2>Themes &amp; settings</h2><button class="btn ghost" data-a="close">Close</button></div>
   <div class="set">
     <div><h3>Theme</h3><div class="sw">${SKINS.map(([k, l, bg, p, a]) => `<button data-a="skin" data-v="${k}" aria-pressed="${st.skin === k}"><div class="pv" style="background:${bg}"><b style="background:${p}"></b><i style="background:${a}"></i></div>${l}</button>`).join('')}${(() => { const c = { ...CUSTOM_DEF, ...(st.custom || {}) }; return `<button data-a="skin" data-v="custom" aria-pressed="${st.skin === 'custom'}"><div class="pv" style="background:${c.bg}"><b style="background:${c.paper}"></b><i style="background:${c.acc}"></i></div>Make your own</button>`; })()}</div>${st.skin === 'custom' ? customEditor() : ''}</div>
-    <div><h3>Share with friends</h3><p class="small" style="margin:0 0 8px">${CFG.inviteOnly ? 'Only people with your invite code can make an account. Each person\u2019s tasks, journal and money are private to their own account.' : 'Anyone with the link can make their own free account. Everything they add is private to their account, so other people using the app can\u2019t see it.'}</p>${CFG.inviteOnly ? `<label class="fl" style="margin-bottom:8px">Invite code to include when you share (only you can see this)<input data-s="inviteCode" value="${esc(st.inviteCode || '')}" placeholder="Paste your invite code" autocomplete="off" autocapitalize="off"></label>` : ''}<div class="acts"><button class="btn pri" data-a="share">Share the app</button><button class="btn" data-a="copylink">Copy link</button></div></div>
+    ${!CFG.inviteOnly ? `<div><h3>Share with friends</h3><p class="small" style="margin:0 0 8px">Anyone with the link can make their own free account. Everything they add is private to their account, so other people using the app can\u2019t see it.</p><div class="acts"><button class="btn pri" data-a="share">Share the app</button><button class="btn" data-a="copylink">Copy link</button></div></div>` : S.admin ? `<div><h3>Invite people</h3><p class="small" style="margin:0 0 8px">Make a one-time code for each person. Only you can see this.</p><div class="acts"><button class="btn pri" data-a="invites">Invite people</button></div></div>` : ''}
     <div><h3>Tidy my task titles</h3>${seg('sTC', [['title', 'Pay Telus Bill'], ['sentence', 'Pay Telus bill'], ['asis', 'Keep what I typed']], st.titleCase || 'title')}</div>
     <div><h3>My step templates</h3>${Object.keys(st.templates || {}).length ? Object.entries(st.templates).map(([k, v]) => `<div class="trow" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(window.Brain.labelFor(k) || 'Other tasks')}</b> <span class="mute small">${v.length} steps</span></span><button class="btn ghost sm" data-a="deltpl" data-v="${esc(k)}">Remove</button></div>`).join('') : '<p class="small mute" style="margin:0">None yet. Open a task, edit its steps the way you like, then tap “Save as my template”. Similar tasks will use your steps from then on.</p>'}</div>
     <div><h3>Monthly budget (optional)</h3><label class="cur" style="max-width:220px"><span>$</span><input type="number" inputmode="decimal" min="0" step="10" data-s="budget" value="${+st.budget > 0 ? st.budget : ''}" placeholder="e.g. 1500"></label><p class="small mute" style="margin:6px 0 0">Shows how your paid bills and logged spending compare, on the Today page.</p></div>
@@ -1011,7 +1027,14 @@ document.addEventListener('click', e => {
     case 'crad': setCustom({ radius: +v }, true); break;
     case 'creset': setCustom({ ...CUSTOM_DEF }, true); break;
     case 'cfrom': { const prev = S.set.lastPreset || 'scrapbook', cs = getComputedStyle(document.documentElement); applySkin(prev); const g = n => cs.getPropertyValue(n).trim(); const pick = { bg: g('--bg'), paper: g('--paper'), ink: g('--ink'), acc: g('--acc'), acc2: g('--acc2') }; for (const k in pick) { if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(pick[k])) pick[k] = toHex(hex(pick[k])); else delete pick[k]; } setCustom(pick, true); toast(`Copied the colours from ${(SKINS.find(s => s[0] === prev) || [0, 'Scrapbook'])[1]}. Now make it yours.`); break; }
-    case 'share': { const url = location.origin + location.pathname, text = 'I\u2019m using Your Little Helper, an ADHD-friendly planner that breaks tasks into tiny steps. Make your own private account' + (S.set.inviteCode ? ` with invite code ${S.set.inviteCode}:` : ' (ask me for the invite code):'); if (navigator.share) navigator.share({ title: 'Your Little Helper', text, url }).catch(() => {}); else navigator.clipboard.writeText(text + ' ' + url).then(() => toast('Invite copied. Paste it anywhere.'), () => toast(url)); break; }
+    case 'invites': $('#modal').hidden = false; $('#scrim').hidden = false; renderInvites(); break;
+    case 'mkinv': (async () => { const note = ($('#invNote') && $('#invNote').value.trim().slice(0, 40)) || null; let err;
+      for (let k = 0; k < 3; k++) { const code = newInviteCode(); ({ error: err } = await sb.from('invite_codes').insert({ code, note })); if (!err) { await renderInvites(); toast(`Code ready${note ? ' for ' + note : ''}: ${code}`); return; } }
+      toast('Couldn\u2019t make a code. Try again.'); })(); break;
+    case 'sendinv': { const url = location.origin + location.pathname, text = inviteText(v); if (navigator.share) navigator.share({ title: 'Your Little Helper', text, url }).catch(() => {}); else navigator.clipboard.writeText(text + ' ' + url).then(() => toast('Invite copied. Paste it in a message.'), () => toast(v)); break; }
+    case 'copyinv': navigator.clipboard.writeText(v).then(() => toast('Code copied.'), () => toast(v)); break;
+    case 'delinv': (async () => { const { error } = await sb.from('invite_codes').delete().eq('code', v).is('used_at', null); toast(error ? 'Couldn\u2019t delete it.' : 'Code deleted. It won\u2019t work now.'); renderInvites(); })(); break;
+    case 'share': if (CFG.inviteOnly) { $('#modal').hidden = false; $('#scrim').hidden = false; renderInvites(); break; } { const url = location.origin + location.pathname, text = 'I\u2019m using Your Little Helper, an ADHD-friendly planner that breaks tasks into tiny steps. Make your own private account' + ':'; if (navigator.share) navigator.share({ title: 'Your Little Helper', text, url }).catch(() => {}); else navigator.clipboard.writeText(text + ' ' + url).then(() => toast('Invite copied. Paste it anywhere.'), () => toast(url)); break; }
     case 'copylink': navigator.clipboard.writeText(location.origin + location.pathname).then(() => toast('Link copied.'), () => toast(location.origin + location.pathname)); break;
     case 'sN': S.set.todayN = +v; saveSet(); renderSettings(); renderAll(); break;
     case 'sSp': S.set.sprint = +v; saveSet(); renderSettings(); renderAll(); break;
@@ -1112,3 +1135,4 @@ $('#qaCat').insertAdjacentHTML('beforeend', window.Brain.cats.map(c => `<option>
 $('#qaIn').addEventListener('focus', syncChips); $('#qaIn').addEventListener('blur', () => setTimeout(syncChips, 150));
 boot();
 })();
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && e.target.id === 'invNote') { e.preventDefault(); const b = document.querySelector('[data-a="mkinv"]'); if (b) b.click(); } });
