@@ -112,7 +112,7 @@ async function boot() {
   });
   const { data } = await sb.auth.getSession();
   if (data && data.session) { if (!S.user) startCloud(data.session.user); }
-  else if (LS.get('localMode', false)) startLocal();
+  else if (LS.get('localMode', false) && !CFG.inviteOnly) startLocal();
   else showAuth('in');
 }
 let authMode = 'in';
@@ -120,10 +120,11 @@ function showAuth(mode) {
   authMode = mode;
   $('#boot').hidden = true; $('#shell').hidden = true; $('#auth').hidden = false;
   const c = $('#authCard');
-  const titles = { in: ['Welcome back', 'Sign in to your journal.'], up: ['Make your journal', 'Free, private to you, and works on every device.'], forgot: ['Reset your password', 'We’ll email you a link.'], reset: ['Choose a new password', 'Then you’re straight back in.'] };
+  const titles = { in: ['Welcome back', 'Sign in to your journal.'], up: ['Make your journal', CFG.inviteOnly ? 'You\u2019ll need the invite code you were sent.' : 'Free, private to you, and works on every device.'], forgot: ['Reset your password', 'We’ll email you a link.'], reset: ['Choose a new password', 'Then you’re straight back in.'] };
   const [h, p] = titles[mode];
   c.innerHTML = `<h2>${h}</h2><p class="mute" style="margin:0">${p}</p>
   <form id="authForm" novalidate>
+    ${mode === 'up' && CFG.inviteOnly ? '<label class="fl">Invite code<input name="code" autocomplete="off" autocapitalize="off" spellcheck="false" required maxlength="80" placeholder="From the person who invited you"></label>' : ''}
     ${mode === 'up' ? '<label class="fl">Your first name<input name="name" autocomplete="given-name" required maxlength="40"></label>' : ''}
     ${mode !== 'reset' ? '<label class="fl">Email<input name="email" type="email" autocomplete="email" required></label>' : ''}
     ${mode !== 'forgot' ? `<label class="fl">${mode === 'reset' ? 'New password' : 'Password'}<input name="pw" type="password" minlength="6" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}" required></label>` : ''}
@@ -131,7 +132,8 @@ function showAuth(mode) {
     <button class="btn pri" type="submit" style="min-height:50px">${{ in: 'Sign in', up: 'Create my journal', forgot: 'Send reset link', reset: 'Save password' }[mode]}</button>
   </form>
   <div class="alt">${mode === 'in' ? '<button class="linkbtn" data-a="auth" data-v="up">New here? Create an account</button><button class="linkbtn" data-a="auth" data-v="forgot">Forgot password?</button>' : mode === 'reset' ? '' : '<button class="linkbtn" data-a="auth" data-v="in">I already have an account</button>'}</div>
-  ${mode === 'in' || mode === 'up' ? '<p class="small mute" style="margin:16px 0 0">Just looking? <button class="linkbtn" data-a="localmode">Try it without an account</button> (saves on this device only).</p>' : ''}`;
+  ${(mode === 'in' || mode === 'up') && !CFG.inviteOnly ? '<p class="small mute" style="margin:16px 0 0">Just looking? <button class="linkbtn" data-a="localmode">Try it without an account</button> (saves on this device only).</p>' : ''}
+  ${(mode === 'in' || mode === 'up') && CFG.inviteOnly ? '<p class="small mute" style="margin:16px 0 0">Invite only. Ask the person who shared this with you for the code.</p>' : ''}`;
   const first = c.querySelector('input'); if (first && matchMedia('(min-width:900px)').matches) first.focus();
 }
 async function authSubmit(f) {
@@ -144,7 +146,9 @@ async function authSubmit(f) {
     const site = location.origin + location.pathname;
     if (authMode === 'in') { const { error } = await sb.auth.signInWithPassword({ email, password: pw }); if (error) throw error; }
     else if (authMode === 'up') {
-      const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: { name: f.name.value.trim().slice(0, 40) }, emailRedirectTo: site } });
+      if (CFG.inviteOnly && !f.code.value.trim()) { err.textContent = 'You need an invite code to join.'; btn.disabled = false; return; }
+      const meta = { name: f.name.value.trim().slice(0, 40) }; if (CFG.inviteOnly) meta.invite_code = f.code.value.trim();
+      const { data, error } = await sb.auth.signUp({ email, password: pw, options: { data: meta, emailRedirectTo: site } });
       if (error) throw error;
       if (!data.session) { err.style.color = 'var(--acc2)'; err.textContent = 'Check your email for a link to confirm your account, then sign in.'; }
     } else if (authMode === 'forgot') {
@@ -157,7 +161,7 @@ async function authSubmit(f) {
   } catch (e) {
     const m = String(e && e.message || e);
     err.style.color = '';
-    err.textContent = /invalid login/i.test(m) ? 'Email or password doesn’t match.' : /registered/i.test(m) ? 'That email already has an account. Try signing in.' : /rate|limit/i.test(m) ? 'Too many tries. Wait a minute and try again.' : m;
+    err.textContent = /INVITE_CODE|database error saving new user/i.test(m) ? 'That invite code doesn’t match. Check it with the person who invited you.' : /invalid login/i.test(m) ? 'Email or password doesn’t match.' : /registered/i.test(m) ? 'That email already has an account. Try signing in.' : /rate|limit/i.test(m) ? 'Too many tries. Wait a minute and try again.' : m;
   } finally { btn.disabled = false; }
 }
 async function startCloud(user) {
@@ -700,7 +704,7 @@ async function renderSettings() {
   m.innerHTML = `<div class="dh"><h2>Themes &amp; settings</h2><button class="btn ghost" data-a="close">Close</button></div>
   <div class="set">
     <div><h3>Theme</h3><div class="sw">${SKINS.map(([k, l, bg, p, a]) => `<button data-a="skin" data-v="${k}" aria-pressed="${st.skin === k}"><div class="pv" style="background:${bg}"><b style="background:${p}"></b><i style="background:${a}"></i></div>${l}</button>`).join('')}${(() => { const c = { ...CUSTOM_DEF, ...(st.custom || {}) }; return `<button data-a="skin" data-v="custom" aria-pressed="${st.skin === 'custom'}"><div class="pv" style="background:${c.bg}"><b style="background:${c.paper}"></b><i style="background:${c.acc}"></i></div>Make your own</button>`; })()}</div>${st.skin === 'custom' ? customEditor() : ''}</div>
-    <div><h3>Share with friends</h3><p class="small" style="margin:0 0 8px">Anyone with the link can make their own free account. Everything they add is private to their account, so other people using the app can\u2019t see it.</p><div class="acts"><button class="btn pri" data-a="share">Share the app</button><button class="btn" data-a="copylink">Copy link</button></div></div>
+    <div><h3>Share with friends</h3><p class="small" style="margin:0 0 8px">${CFG.inviteOnly ? 'Only people with your invite code can make an account. Each person\u2019s tasks, journal and money are private to their own account.' : 'Anyone with the link can make their own free account. Everything they add is private to their account, so other people using the app can\u2019t see it.'}</p>${CFG.inviteOnly ? `<label class="fl" style="margin-bottom:8px">Invite code to include when you share (only you can see this)<input data-s="inviteCode" value="${esc(st.inviteCode || '')}" placeholder="Paste your invite code" autocomplete="off" autocapitalize="off"></label>` : ''}<div class="acts"><button class="btn pri" data-a="share">Share the app</button><button class="btn" data-a="copylink">Copy link</button></div></div>
     <div><h3>Tidy my task titles</h3>${seg('sTC', [['title', 'Pay Telus Bill'], ['sentence', 'Pay Telus bill'], ['asis', 'Keep what I typed']], st.titleCase || 'title')}</div>
     <div><h3>My step templates</h3>${Object.keys(st.templates || {}).length ? Object.entries(st.templates).map(([k, v]) => `<div class="trow" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:6px 0"><span><b>${esc(window.Brain.labelFor(k) || 'Other tasks')}</b> <span class="mute small">${v.length} steps</span></span><button class="btn ghost sm" data-a="deltpl" data-v="${esc(k)}">Remove</button></div>`).join('') : '<p class="small mute" style="margin:0">None yet. Open a task, edit its steps the way you like, then tap “Save as my template”. Similar tasks will use your steps from then on.</p>'}</div>
     <div><h3>Monthly budget (optional)</h3><label class="cur" style="max-width:220px"><span>$</span><input type="number" inputmode="decimal" min="0" step="10" data-s="budget" value="${+st.budget > 0 ? st.budget : ''}" placeholder="e.g. 1500"></label><p class="small mute" style="margin:6px 0 0">Shows how your paid bills and logged spending compare, on the Today page.</p></div>
@@ -1007,7 +1011,7 @@ document.addEventListener('click', e => {
     case 'crad': setCustom({ radius: +v }, true); break;
     case 'creset': setCustom({ ...CUSTOM_DEF }, true); break;
     case 'cfrom': { const prev = S.set.lastPreset || 'scrapbook', cs = getComputedStyle(document.documentElement); applySkin(prev); const g = n => cs.getPropertyValue(n).trim(); const pick = { bg: g('--bg'), paper: g('--paper'), ink: g('--ink'), acc: g('--acc'), acc2: g('--acc2') }; for (const k in pick) { if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(pick[k])) pick[k] = toHex(hex(pick[k])); else delete pick[k]; } setCustom(pick, true); toast(`Copied the colours from ${(SKINS.find(s => s[0] === prev) || [0, 'Scrapbook'])[1]}. Now make it yours.`); break; }
-    case 'share': { const url = location.origin + location.pathname, text = 'I\u2019m using Your Little Helper, an ADHD-friendly planner that breaks tasks into tiny steps. Make your own free (and private) account:'; if (navigator.share) navigator.share({ title: 'Your Little Helper', text, url }).catch(() => {}); else navigator.clipboard.writeText(text + ' ' + url).then(() => toast('Invite copied. Paste it anywhere.'), () => toast(url)); break; }
+    case 'share': { const url = location.origin + location.pathname, text = 'I\u2019m using Your Little Helper, an ADHD-friendly planner that breaks tasks into tiny steps. Make your own private account' + (S.set.inviteCode ? ` with invite code ${S.set.inviteCode}:` : ' (ask me for the invite code):'); if (navigator.share) navigator.share({ title: 'Your Little Helper', text, url }).catch(() => {}); else navigator.clipboard.writeText(text + ' ' + url).then(() => toast('Invite copied. Paste it anywhere.'), () => toast(url)); break; }
     case 'copylink': navigator.clipboard.writeText(location.origin + location.pathname).then(() => toast('Link copied.'), () => toast(location.origin + location.pathname)); break;
     case 'sN': S.set.todayN = +v; saveSet(); renderSettings(); renderAll(); break;
     case 'sSp': S.set.sprint = +v; saveSet(); renderSettings(); renderAll(); break;

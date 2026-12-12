@@ -6,5 +6,7 @@ window.LITTLE_STEPS_CONFIG = {
   key: "sb_publishable_76YFt2d4r1ZB_1cKPzMUBQ_jG2VBQxR",
   ai: false,
   // Phone notifications (sent by the little-helper-push edge function, every minute).
-  push: true
+  push: true,
+  // Invite only: sign-up needs the invite code (set in Supabase: public.invite), and there is no "try without an account".
+  inviteOnly: true
 };

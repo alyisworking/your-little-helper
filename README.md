@@ -52,8 +52,15 @@ Without this, the app uses its own built-in rules and step templates (see `parse
 
 Only signed-in users can call the function, and it builds its own prompts, so your key can't be used for anything else.
 
+## Privacy: invite only
+- **Only people with the invite code can sign up.** The code is checked inside the database when an account is created, so it can't be skipped, and it's never stored on the account. Change it any time with `update public.invite set code = 'your-new-code';` in Supabase > SQL Editor (see `supabase/invite-only.sql`). Existing accounts keep working.
+- **Each person sees only their own data.** Row-level security on every table (tasks, journal, money, settings, notification devices) only lets a signed-in person read or change their own rows. People who aren't signed in can't read anything.
+- **No "try without an account"** while `inviteOnly` is on in `config.js`.
+- The website's code is public on GitHub Pages, but it contains no one's data: everything lives in Supabase behind a sign-in.
+- As the owner of the Supabase project, you can see all data in the Supabase dashboard.
+
 ## Sharing it with other people
-Anyone can use it once it's live. Send them the link, or use **Share with friends** in the app. Each person creates their own free account, and every journal, task, step and money entry is tied to that account. The database rules (row-level security) mean people using the app can never see each other's data.
+Send them the link and your invite code, or use **Share with friends** in the app (paste your code into the box there and it's added to the invite message). Each person creates their own free account, and every journal, task, step and money entry is tied to that account. The database rules (row-level security) mean people using the app can never see each other's data.
 
 Before you share widely:
 1. In Supabase, go to **Authentication > Sign In / Providers > Email** and turn **off** "Confirm email". Supabase's free email sender only sends a few emails an hour, so confirmation emails would stop new people from joining. (Password-reset emails still use it, which is fine at small scale. For a bigger group, add your own email sender under **Authentication > Emails > SMTP Settings**.)
