@@ -72,7 +72,7 @@ const CATS = [
       return [[X ? `Find your last email with ${who}, or start a new one` : 'Open your inbox and start a new email', 2], ['Write the subject line and 3 bullet points', 5], ['Turn the bullets into short sentences', 7], ['Check names and typos, then send', 3]];
     } },
   { key: 'call', label: 'Calls', est: 15, energy: 'med', imp: 2,
-    test: /^(call|phone|ring|facetime|ring up|call back)\b/i,
+    test: /^(call|phone|ring|facetime|ring up|call back)\b(?!\s+(?:bill|plan|payment))/i,
     obj: t => { const m = t.match(/^(?:call back|ring up|call|phone|ring|facetime)\s+(?:the\s+|my\s+)?(\S+)/i); return m && !['about', 're', 'to', 'back'].includes(m[1].toLowerCase()) ? (who(m[1]) || 'the ' + m[1].toLowerCase()) : ''; },
     title: (t, X) => X && !/^(your|the) /.test(X) ? t.replace(new RegExp('\\b' + X + '\\b', 'i'), capWords(X)) : t,
     steps: X => [[`Find the number for ${x(X, 'them')}`, 2], ['Write down what you need to ask or say', 5], ['Make the call. Voicemail counts: leave a short message.', 10], ['Write down what you agreed on, or the next step', 3]] },

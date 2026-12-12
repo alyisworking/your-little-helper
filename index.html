@@ -107,6 +107,7 @@ textarea{resize:vertical;min-height:84px;line-height:1.5}
   <symbol id="i-set" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></symbol>
   <symbol id="i-logo" viewBox="0 0 24 24"><path d="M8.5 4H7a2.5 2.5 0 0 0-2.5 2.5v12A2.5 2.5 0 0 0 7 21h10a2.5 2.5 0 0 0 2.5-2.5v-12A2.5 2.5 0 0 0 17 4h-1.5" fill="currentColor" stroke="none"/><rect x="8.5" y="2.5" width="7" height="4" rx="1.5" fill="currentColor" stroke="var(--paper)" stroke-width="1.5"/><path d="M8.5 13.2l2.3 2.3 4.7-4.7" stroke="var(--paper)" stroke-width="2.2" fill="none"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-money" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="13" rx="3"/><path d="M16 12.5h2.5M2.5 10h19M6 6l9-3 2 3"/></symbol>
   <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" fill="currentColor" stroke="none"/></symbol>
 </svg>
 
@@ -206,7 +207,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
   #shell{grid-template-columns:minmax(0,1fr)}
   .side{display:none}
   .mtop{display:flex}
-  .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .tabbar{display:grid;grid-template-columns:repeat(6,1fr);position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--paper);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
   .tabbar a{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11.5px;font-weight:700;text-decoration:none;color:var(--mute);padding:6px 0;border-radius:10px;position:relative}
   .tabbar a[aria-current=page]{color:var(--acc)}
   .tabbar .n{position:absolute;top:0;left:56%;font-size:10px;background:var(--acc);color:var(--onacc);border-radius:999px;padding:0 5px}
@@ -221,6 +222,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
     <a class="nv" href="#today" data-v="today"><svg class="ico"><use href="#i-today"/></svg>Today<span class="n nNow" hidden></span></a>
     <a class="nv" href="#tasks" data-v="tasks"><svg class="ico"><use href="#i-tasks"/></svg>Tasks</a>
     <a class="nv" href="#calendar" data-v="calendar"><svg class="ico"><use href="#i-cal"/></svg>Calendar</a>
+    <a class="nv" href="#money" data-v="money"><svg class="ico"><use href="#i-money"/></svg>Money</a>
     <a class="nv" href="#journal" data-v="journal"><svg class="ico"><use href="#i-journal"/></svg>Journal</a>
     <a class="nv" href="#breaks" data-v="breaks"><svg class="ico"><use href="#i-break"/></svg>Break room</a>
     <div class="foot">
@@ -471,6 +473,51 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
 .gstage h2{font-size:24px;margin-bottom:4px}
 .gstage .sub{color:var(--mute);margin:0 0 16px}
 </style>
+<style>
+.mhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 16px}
+.mhead h1{font-size:clamp(28px,3.6vw,40px);margin-right:auto}
+.mnav{display:flex;align-items:center;gap:8px}.mnav b{min-width:130px;text-align:center}
+.mtiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.mt{display:flex;flex-direction:column;gap:4px;padding:16px}
+.mt small{color:var(--mute);font-size:13px;font-weight:600}
+.mt b{font-size:clamp(22px,2.4vw,28px);font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mt .bar{margin:4px 0 2px}
+.pos{color:var(--acc2)!important}.neg{color:var(--c3)!important}
+.budf{margin-bottom:18px}
+.mgrid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:18px;align-items:start}
+.mcol{display:grid;gap:18px}
+.mcol h3{font-size:18px}
+.mcol .dh{margin-bottom:10px;flex-wrap:wrap;gap:8px}
+.mcol .dh .seg button{min-height:34px;padding:4px 12px;font-size:14px}
+.mbars{position:relative;display:flex;align-items:stretch;gap:8px;height:230px;padding-top:4px}
+.mb{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
+.mb .v{font-size:11.5px;color:var(--mute);font-weight:700;height:16px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.mb .col{flex:1;width:100%;display:flex;align-items:flex-end;background:var(--soft);border-radius:8px;overflow:hidden}
+.mb .col i{display:block;width:100%;background:color-mix(in srgb,var(--acc) 55%,var(--paper));border-radius:8px 8px 0 0;min-height:2px}
+.mb.now .col i{background:var(--acc)}
+.mb .l{font-size:12px;color:var(--mute);white-space:nowrap}
+.mb.now .l{color:var(--ink);font-weight:700}
+.bline{position:absolute;left:0;right:0;border-top:2px dashed var(--c3);pointer-events:none}
+.bline span{position:absolute;right:0;top:-20px;font-size:11.5px;font-weight:700;color:var(--c3);background:var(--paper);padding:0 4px;border-radius:4px}
+.crow{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 0;font-size:14.5px}
+.crow .cn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cbar{position:relative;height:12px;background:var(--soft);border-radius:99px}
+.cbar i{display:block;height:100%;background:var(--acc2);border-radius:99px}
+.cbar em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.5}
+.cv{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.cv small{color:var(--mute);font-weight:600}
+.cbe{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.recf{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:8px;margin:4px 0 12px;padding:12px;border:1.5px dashed var(--line);border-radius:12px}
+.recf input[name=name],.recf .btn{grid-column:1/-1}
+.spf2{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px}
+.spf2 .seg,.spf2 .btn{grid-column:1/-1}
+.spf2 select[hidden]{display:none}
+@media(max-width:900px){.mtiles{grid-template-columns:repeat(2,minmax(0,1fr))}.mgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.mbars{height:190px;gap:4px}.mb .v{font-size:10px;visibility:hidden}.mb.now .v{visibility:visible;overflow:visible}.mb .l{font-size:10.5px}.crow{grid-template-columns:90px minmax(0,1fr) auto}.mt{padding:12px}}
+@media(max-width:900px){.tabbar a{font-size:10.5px}}
+</style>
+<section class="view" id="v-money" aria-label="Money" hidden><div id="mview"></div></section>
+
 <section class="view" id="v-breaks" aria-label="Break room" hidden>
   <div class="brkh"><h1>Break room</h1><span class="mute" id="brkCount"></span><button class="btn pri" data-a="randbreak">Surprise me</button></div>
   <div class="gtiles" id="gtiles"></div>
@@ -483,6 +530,7 @@ main{padding:12px clamp(14px,3vw,36px) 110px;max-width:1152px;width:100%}
     <a href="#today" data-v="today"><svg class="ico"><use href="#i-today"/></svg>Today<span class="n nNow" hidden></span></a>
     <a href="#tasks" data-v="tasks"><svg class="ico"><use href="#i-tasks"/></svg>Tasks</a>
     <a href="#calendar" data-v="calendar"><svg class="ico"><use href="#i-cal"/></svg>Calendar</a>
+    <a href="#money" data-v="money"><svg class="ico"><use href="#i-money"/></svg>Money</a>
     <a href="#journal" data-v="journal"><svg class="ico"><use href="#i-journal"/></svg>Journal</a>
     <a href="#breaks" data-v="breaks"><svg class="ico"><use href="#i-break"/></svg>Breaks</a>
   </nav>

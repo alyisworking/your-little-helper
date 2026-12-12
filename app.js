@@ -88,7 +88,7 @@ async function getJ(d) {
 
 const money$ = n => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD' }).format(+n || 0);
 function saveMoney(e) {
-  S.money[e.id] = e;
+  S.money[e.id] = e; if (S.view === 'money') setTimeout(renderMoneyView, 0);
   if (cloud()) write('m' + e.id, () => sb.from('money').upsert({ user_id: S.user.id, id: e.id, day: e.day, data: clean(e), updated_at: stamp() }, { onConflict: 'user_id,id' }));
   else LS.set('money', S.money);
 }
@@ -403,7 +403,7 @@ function askAmount(t, then) {
   <form data-form="amount" class="amtf"><label class="cur"><span>$</span><input name="amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" value="${+t.amount > 0 ? t.amount : ''}" aria-label="Amount in dollars" required></label><button class="btn pri">Save</button><button type="button" class="btn ghost" data-a="askskip">Not sure yet</button></form>`;
   d.hidden = false; $('#scrim').hidden = false; setTimeout(() => d.querySelector('input').focus(), 30);
 }
-const SPEND = ['Groceries', 'Food & drinks', 'Transport', 'Shopping', 'Health', 'Fun', 'Home', 'Bills', 'Other'];
+const SPEND = ['Groceries', 'Food & drinks', 'Transport', 'Shopping', 'Bills', 'Subscriptions', 'Home', 'Health', 'Education', 'Fun', 'Gifts', 'Other'];
 function renderMoney() {
   const box = $('#money'); if (!box) return;
   const T = today(), ym = T.slice(0, 7), MON = MO[+ym.slice(5) - 1];
@@ -413,7 +413,7 @@ function renderMoney() {
   const dueMonth = bills.filter(t => !t.due || t.due.slice(0, 7) <= ym);
   const toPay = dueMonth.reduce((a, t) => a + (+t.amount || 0), 0), unknown = dueMonth.filter(t => !(+t.amount > 0)).length;
   const budget = +S.set.budget || 0, pct = budget ? Math.min(100, Math.round(spent / budget * 100)) : 0;
-  box.innerHTML = `<h3>Money in ${MON}</h3>
+  box.innerHTML = `<div class="dh"><h3>Money in ${MON}</h3><a class="btn ghost sm" href="#money">See all →</a></div>
   <div class="mst"><div><small>Paid &amp; spent</small><b>${money$(spent)}</b></div><div><small>Bills still due</small><b>${money$(toPay)}</b>${unknown ? `<small>+ ${unknown} without an amount</small>` : ''}</div></div>
   ${budget ? `<div class="prog" style="margin:10px 0 4px"><div class="bar"><i style="width:${pct}%;${spent > budget ? 'background:var(--c3)' : ''}"></i></div>${pct}%</div><p class="small mute" style="margin:0">${money$(spent)} of your ${money$(budget)} budget${spent > budget ? '. Over budget, and that\u2019s okay. Just notice it.' : ''}</p>` : '<p class="small mute" style="margin:8px 0 0">Set a monthly budget in Themes &amp; settings if you like.</p>'}
   ${bills.length ? `<div class="mlist">${bills.slice(0, 5).map(t => { const f = fmtDue(t); return `<div class="mrow" data-id="${t.id}"><div class="mt" data-a="open"><b>${esc(t.title)}</b><small class="${f.cls}">${f.txt ? 'Due ' + esc(f.txt) : 'No due date'}</small></div>${+t.amount > 0 ? `<span class="amt">${money$(t.amount)}</span>` : '<button class="btn sm" data-a="setamt">Add amount</button>'}<button class="btn sm" data-a="billpaid">Paid</button></div>`; }).join('')}</div>` : '<p class="small mute" style="margin:10px 0 0">No bills waiting. Add one above, like “pay hydro bill dec 20 $64”.</p>'}
@@ -425,6 +425,76 @@ function quoteOfDay() {
   const Q = window.LH_QUOTES || []; if (!Q.length) return null;
   const d = new Date(), doy = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 864e5);
   const q = Q[doy % Q.length]; return { text: q[0], by: q[1] };
+}
+
+
+// ---------------- Money tab ----------------
+const monthEq = t => { const a = +t.amount || 0, r = t.repeat; if (!r || !a) return 0; const n = +r.n || 1;
+  return r.unit === 'day' ? a * 30.44 / n : r.unit === 'weekday' ? a * 21.7 : r.unit === 'days' ? a * (r.days || []).length * 4.35 : r.unit === 'week' ? a * 4.35 / n : r.unit === 'month' ? a / n : r.unit === 'year' ? a / (12 * n) : 0; };
+const ymOf = d => d.slice(0, 7);
+const money0 = n => new Intl.NumberFormat('en-CA', { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 }).format(+n || 0);
+const monthName = ym => { const [y, m] = ym.split('-').map(Number); return `${MO[m - 1]} ${y}`; };
+const shiftYm = (ym, k) => { const [y, m] = ym.split('-').map(Number); return ymd(new Date(y, m - 1 + k, 1)).slice(0, 7); };
+const spentBetween = (a, b) => Object.values(S.money).filter(e => e.kind !== 'income' && e.day >= a && e.day <= b).reduce((x, e) => x + (+e.amount || 0), 0);
+function renderMoneyView() {
+  const box = $('#mview'); if (!box) return;
+  S.mMonth = S.mMonth || today().slice(0, 7); S.mMode = S.mMode || 'week';
+  const ym = S.mMonth, T = today(), isNow = ym === T.slice(0, 7);
+  const entries = Object.values(S.money).filter(e => e.day && ymOf(e.day) === ym).sort((a, b) => b.day.localeCompare(a.day));
+  const spent = entries.filter(e => e.kind !== 'income').reduce((a, e) => a + (+e.amount || 0), 0);
+  const earned = entries.filter(e => e.kind === 'income').reduce((a, e) => a + (+e.amount || 0), 0);
+  const budget = +S.set.budget || 0;
+  const bills = openTasks().filter(t => catOf(t) === 'Bills').sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
+  const dueThis = bills.filter(t => t.due && ymOf(t.due) <= ym && (isNow || ymOf(t.due) === ym));
+  const toPay = dueThis.reduce((a, t) => a + (+t.amount || 0), 0);
+  const recurring = bills.filter(t => t.repeat), perMonth = recurring.reduce((a, t) => a + monthEq(t), 0);
+  // chart data
+  let bars = [];
+  if (S.mMode === 'week') {
+    const start = pYmd(T); start.setDate(start.getDate() - start.getDay() - 7 * 7);
+    for (let i = 0; i < 8; i++) { const a = new Date(start); a.setDate(start.getDate() + 7 * i); const b = new Date(a); b.setDate(a.getDate() + 6); bars.push({ l: `${MO[a.getMonth()].slice(0, 3)} ${a.getDate()}`, v: spentBetween(ymd(a), ymd(b)), cur: i === 7 }); }
+  } else {
+    for (let i = 5; i >= 0; i--) { const m = shiftYm(ym, -i), [y, mo] = m.split('-').map(Number); bars.push({ l: MO[mo - 1].slice(0, 3), v: spentBetween(m + '-01', ymd(new Date(y, mo, 0))), cur: i === 0 }); }
+  }
+  const line = budget ? (S.mMode === 'week' ? budget * 12 / 52 : budget) : 0;
+  const top = Math.max(1, line * 1.1, ...bars.map(b => b.v));
+  // categories
+  const byCat = {}; entries.filter(e => e.kind !== 'income').forEach(e => { const c = e.cat || 'Other'; byCat[c] = (byCat[c] || 0) + (+e.amount || 0); });
+  const cb = S.set.catBudgets || {};
+  const cats = [...new Set([...Object.keys(byCat), ...Object.keys(cb).filter(k => +cb[k] > 0)])].sort((a, b) => (byCat[b] || 0) - (byCat[a] || 0));
+  const cmax = Math.max(1, ...cats.map(c => Math.max(byCat[c] || 0, +cb[c] || 0)));
+  const repOpts = [['1:week', 'Every week'], ['2:week', 'Every 2 weeks'], ['1:month', 'Every month'], ['3:month', 'Every 3 months'], ['1:year', 'Every year']];
+  box.innerHTML = `
+  <div class="mhead"><h1>Money</h1><div class="mnav"><button class="btn sm" data-a="mprev" aria-label="Previous month">‹</button><b>${monthName(ym)}</b><button class="btn sm" data-a="mnext" aria-label="Next month"${isNow ? ' disabled' : ''}>›</button>${isNow ? '' : '<button class="btn sm" data-a="mnow">This month</button>'}</div></div>
+  <div class="mtiles">
+    <div class="card mt"><small>Spent${isNow ? ' this month' : ''}</small><b>${money$(spent)}</b>${earned ? `<small class="pos">+ ${money$(earned)} earned</small>` : ''}</div>
+    <div class="card mt"><small>Budget left</small>${budget ? `<b class="${spent > budget ? 'neg' : ''}">${money$(budget - spent)}</b><div class="bar"><i style="width:${Math.min(100, Math.round(spent / budget * 100))}%;${spent > budget ? 'background:var(--c3)' : ''}"></i></div><small>of ${money$(budget)}</small>` : `<b>—</b><button class="linkbtn" data-a="setbudget">Set a monthly budget</button>`}</div>
+    <div class="card mt"><small>Bills still due</small><b>${money$(toPay)}</b><small>${dueThis.length} bill${dueThis.length === 1 ? '' : 's'}${dueThis.some(t => !(+t.amount > 0)) ? ', some without amounts' : ''}</small></div>
+    <div class="card mt"><small>Recurring per month</small><b>${money$(perMonth)}</b><small>${money$(perMonth * 12)} a year · ${recurring.length} payment${recurring.length === 1 ? '' : 's'}</small></div>
+  </div>
+  ${S.mBudgetEdit ? `<div class="card budf"><form data-form="budget" class="trow"><label class="fl" style="flex:1 1 200px">Monthly budget<span class="cur"><span>$</span><input name="b" type="number" inputmode="decimal" min="0" step="10" value="${budget || ''}" placeholder="e.g. 1500"></span></label><button class="btn pri">Save</button><button type="button" class="btn ghost" data-a="setbudget">Cancel</button></form></div>` : ''}
+  <div class="mgrid">
+    <div class="mcol">
+      <div class="card"><div class="dh"><h3>Spending</h3>${seg('mmode', [['week', 'Weeks'], ['month', 'Months']], S.mMode)}</div>
+        <div class="mbars">${bars.map(b => `<div class="mb${b.cur ? ' now' : ''}"><span class="v">${b.v ? money0(b.v) : ''}</span><div class="col"><i style="height:${Math.round(b.v / top * 100)}%"></i></div><span class="l">${b.l}</span></div>`).join('')}${line ? `<div class="bline" style="bottom:calc(20px + ${(line / top).toFixed(3)} * (100% - 44px))"><span>${S.mMode === 'week' ? 'weekly' : 'monthly'} budget ${money0(line)}</span></div>` : ''}</div>
+        <p class="small mute" style="margin:8px 0 0">${S.mMode === 'week' ? 'The last 8 weeks, Sunday to Saturday.' : 'The 6 months up to ' + monthName(ym) + '.'} Includes paid bills and logged spending.</p></div>
+      <div class="card"><div class="dh"><h3>By category</h3><button class="btn ghost sm" data-a="catbud">${S.mCatEdit ? 'Done' : 'Set category budgets'}</button></div>
+        ${S.mCatEdit ? `<div class="cbe">${SPEND.map(c => `<label class="fl">${esc(c)}<span class="cur"><span>$</span><input type="number" min="0" step="10" data-cb="${esc(c)}" value="${+cb[c] > 0 ? cb[c] : ''}" placeholder="No limit"></span></label>`).join('')}</div>` : cats.length ? cats.map(c => { const v = byCat[c] || 0, lim = +cb[c] || 0, over = lim && v > lim; return `<div class="crow"><span class="cn">${esc(c)}</span><div class="cbar"><i style="width:${Math.round(v / cmax * 100)}%;${over ? 'background:var(--c3)' : ''}"></i>${lim ? `<em style="left:${Math.round(lim / cmax * 100)}%"></em>` : ''}</div><span class="cv">${money$(v)}${lim ? `<small${over ? ' class="neg"' : ''}> / ${money$(lim).replace('.00', '')}</small>` : ''}</span></div>`; }).join('') : '<p class="small mute" style="margin:0">Nothing spent yet this month.</p>'}
+      </div>
+    </div>
+    <div class="mcol">
+      <div class="card"><div class="dh"><h3>Recurring payments</h3><button class="btn ghost sm" data-a="addrec">${S.mRecAdd ? 'Cancel' : '+ Add'}</button></div>
+        ${S.mRecAdd ? `<form data-form="rec" class="recf"><input name="name" placeholder="What is it? e.g. Netflix, rent, phone" required maxlength="60" aria-label="Name"><label class="cur"><span>$</span><input name="amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required aria-label="Amount"></label><select name="rep" aria-label="How often">${repOpts.map(([v, l]) => `<option value="${v}"${v === '1:month' ? ' selected' : ''}>${l}</option>`).join('')}</select><label class="fl">Next payment<input name="due" type="date" value="${T}"></label><button class="btn pri">Add payment</button></form>` : ''}
+        ${recurring.length ? recurring.map(t => { const f = fmtDue(t); return `<div class="mrow" data-id="${t.id}"><div class="mt" data-a="open"><b>${esc(t.title)}</b><small class="${f.cls}">${esc(window.Brain.repeatLabel(t.repeat))} · next ${esc(f.txt || '—')}</small></div><span class="amt">${+t.amount > 0 ? money$(t.amount) : '<button class="btn sm" data-a="setamt">Add amount</button>'}</span><button class="btn sm" data-a="billpaid">Paid</button></div>`; }).join('') : `<p class="small mute" style="margin:6px 0 0">No recurring payments yet. Add rent, phone, subscriptions and so on, or type them above like “netflix monthly $18”.</p>`}
+        ${bills.filter(t => !t.repeat).length ? `<h3 style="margin:14px 0 4px;font-size:15px">Other bills to pay</h3>${bills.filter(t => !t.repeat).map(t => { const f = fmtDue(t); return `<div class="mrow" data-id="${t.id}"><div class="mt" data-a="open"><b>${esc(t.title)}</b><small class="${f.cls}">${f.txt ? 'Due ' + esc(f.txt) : 'No due date'}</small></div><span class="amt">${+t.amount > 0 ? money$(t.amount) : '<button class="btn sm" data-a="setamt">Add amount</button>'}</span><button class="btn sm" data-a="billpaid">Paid</button></div>`; }).join('')}` : ''}
+      </div>
+      <div class="card"><h3>Log money</h3>
+        <form data-form="spend2" class="spf2">${seg('mkind', [['spend', 'Spent'], ['income', 'Earned']], S.mKind || 'spend')}<label class="cur"><span>$</span><input name="amt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" required aria-label="Amount"></label><input name="what" placeholder="${S.mKind === 'income' ? 'Where from?' : 'What was it?'}" maxlength="60" aria-label="What"><select name="cat" aria-label="Category"${S.mKind === 'income' ? ' hidden' : ''}>${SPEND.map(c => `<option>${c}</option>`).join('')}</select><input name="day" type="date" value="${isNow ? T : ym + '-01'}" aria-label="Date"><button class="btn pri">Add</button></form>
+        <h3 style="margin:16px 0 4px;font-size:15px">${monthName(ym)}</h3>
+        ${entries.length ? `<ul class="mrec">${(S.mAll ? entries : entries.slice(0, 10)).map(e => `<li><span>${esc(e.label || e.cat)}<small>${esc(e.kind === 'income' ? 'Earned' : e.cat || 'Other')} · ${esc(fmtDate(e.day).slice(5))}</small></span><b class="${e.kind === 'income' ? 'pos' : ''}">${e.kind === 'income' ? '+' : ''}${money$(e.amount)}</b><button class="btn ghost sm" data-a="delmoney" data-v="${esc(e.id)}" aria-label="Remove">✕</button></li>`).join('')}</ul>${entries.length > 10 ? `<button class="btn ghost sm" data-a="mall" style="margin-top:8px">${S.mAll ? 'Show fewer' : `Show all ${entries.length}`}</button>` : ''}` : '<p class="small mute" style="margin:0">Nothing logged for this month yet.</p>'}
+      </div>
+    </div>
+  </div>`;
 }
 
 // ---------------- render ----------------
@@ -439,6 +509,7 @@ function renderAll() {
   else if (S.view === 'tasks') renderTasks();
   else if (S.view === 'calendar') renderCal();
   else if (S.view === 'journal') renderJDone();
+  else if (S.view === 'money') renderMoneyView();
   if (S.openId && !$('#drawer').hidden && !$('#drawer').contains(document.activeElement)) renderDrawer();
   try { if (navigator.setAppBadge) now ? navigator.setAppBadge(now) : navigator.clearAppBadge(); } catch {}
 }
@@ -858,7 +929,7 @@ function customEditor() {
     <div class="acts" style="margin-top:14px"><button class="btn sm" data-a="cfrom">Start from a theme above</button><button class="btn ghost sm" data-a="creset">Reset</button></div>
   </div>`;
 }
-const VIEWS = ['today', 'tasks', 'calendar', 'journal', 'breaks'];
+const VIEWS = ['today', 'tasks', 'calendar', 'money', 'journal', 'breaks'];
 function route() {
   const v = (location.hash || '#today').slice(1); const nv = VIEWS.includes(v) ? v : 'today';
   if (S.view === 'breaks' && nv !== 'breaks' && S.gameStop) { try { S.gameStop(); } catch {} S.gameStop = null; S.game = null; }
@@ -891,6 +962,12 @@ document.addEventListener('submit', e => {
   if (f.dataset.form === 'step') { const t = S.tasks[S.openId]; const x = f.st.value.trim(); if (!t || !x) return; t.steps = [...(t.steps || []), { id: newId(), t: x.slice(0, 140), m: clampI(f.m.value, 1, 240, 10), done: false }]; saveTask(t); renderDrawer(); $('#drawer [name=st]').focus(); return; }
   if (f.dataset.form === 'amount') { const t = S.tasks[S.askId]; const v = Math.round((parseFloat(f.amt.value) || 0) * 100) / 100; if (t && v > 0) { t.amount = v; saveTask(t); toast(`Saved ${money$(v)} for “${t.title}”.`); } const then = S.askThen; closeAsk(); if (then && t) then(t); return; }
   if (f.dataset.form === 'spend') { const v = Math.round((parseFloat(f.amt.value) || 0) * 100) / 100; if (!(v > 0)) return; saveMoney({ id: newId(), day: today(), amount: v, label: f.what.value.trim().slice(0, 60) || f.cat.value, cat: f.cat.value, kind: 'spend' }); renderMoney(); toast(`Logged ${money$(v)}.`); return; }
+  if (f.dataset.form === 'budget') { S.set.budget = Math.max(0, +f.b.value || 0); saveSet(); S.mBudgetEdit = false; renderMoneyView(); renderMoney(); toast(S.set.budget ? `Budget set to ${money$(S.set.budget)} a month.` : 'Budget cleared.'); return; }
+  if (f.dataset.form === 'spend2') { const v = Math.round((parseFloat(f.amt.value) || 0) * 100) / 100; if (!(v > 0)) return; const inc = S.mKind === 'income'; saveMoney({ id: newId(), day: f.day.value || today(), amount: v, label: f.what.value.trim().slice(0, 60) || (inc ? 'Income' : f.cat.value), cat: inc ? 'Income' : f.cat.value, kind: inc ? 'income' : 'spend' }); renderMoneyView(); toast(`${inc ? 'Added' : 'Logged'} ${money$(v)}.`); return; }
+  if (f.dataset.form === 'rec') { const name = f.name.value.trim(), v = Math.round((parseFloat(f.amt.value) || 0) * 100) / 100; if (!name) return; const [n, u] = f.rep.value.split(':');
+    const p = parseQuick(/^pay\b/i.test(name) ? name : 'pay ' + name);
+    addTask({ ...p, cat: 'bill', catLabel: 'Bills', catName: 'Bills', money: false, amount: v, due: f.due.value || today(), repeat: { n: +n, unit: u } });
+    S.mRecAdd = false; renderMoneyView(); toast(`Added ${p.title}: ${money$(v)} ${window.Brain.repeatLabel({ n: +n, unit: u }).toLowerCase()}.`); return; }
   if (f.dataset.form === 'joy') { const x = f.joy.value.trim(); if (!x || !S.j) return; S.j.joys = [...(S.j.joys || []), x.slice(0, 140)]; saveJ(); renderJ(); $('#jbox [name=joy]').focus(); }
 });
 document.addEventListener('click', e => {
@@ -972,6 +1049,15 @@ document.addEventListener('click', e => {
     case 'deltpl': { const tp = { ...(S.set.templates || {}) }; delete tp[v]; S.set.templates = tp; saveSet(); renderSettings(); break; }
     case 'sTC': S.set.titleCase = v; saveSet(); renderSettings(); break;
     case 'game': openGame(v); break;
+    case 'mprev': S.mMonth = shiftYm(S.mMonth, -1); renderMoneyView(); break;
+    case 'mnext': S.mMonth = shiftYm(S.mMonth, 1); renderMoneyView(); break;
+    case 'mnow': S.mMonth = today().slice(0, 7); renderMoneyView(); break;
+    case 'mmode': S.mMode = v; renderMoneyView(); break;
+    case 'mall': S.mAll = !S.mAll; renderMoneyView(); break;
+    case 'mkind': S.mKind = v; renderMoneyView(); break;
+    case 'setbudget': S.mBudgetEdit = !S.mBudgetEdit; renderMoneyView(); break;
+    case 'catbud': S.mCatEdit = !S.mCatEdit; renderMoneyView(); break;
+    case 'addrec': S.mRecAdd = !S.mRecAdd; renderMoneyView(); break;
     case 'rday': if (t && t.repeat) { const d = +v; let ds = [...(t.repeat.days || [])]; ds = ds.includes(d) ? ds.filter(x => x !== d) : [...ds, d]; if (!ds.length) { toast('Pick at least one day.'); break; } ds.sort((a, b) => a - b); t.repeat = { ...t.repeat, days: ds };
       if (!t.due || !ds.includes(pYmd(t.due).getDay()) || t.due < today()) { t.due = window.Brain.firstOn(ds, today()); t.notified = false; }
       saveTask(t); renderDrawer(); } break;
@@ -982,13 +1068,14 @@ document.addEventListener('click', e => {
     case 'setamt': if (t) askAmount(t); break;
     case 'billpaid': if (t) { if (+t.amount > 0) complete(t, el); else askAmount(t, tt => complete(tt, el)); } break;
     case 'askskip': closeAsk(); break;
-    case 'delmoney': delMoney(v); renderMoney(); break;
+    case 'delmoney': delMoney(v); renderMoney(); if (S.view === 'money') renderMoneyView(); break;
     case 'randbreak': e.preventDefault(); if (location.hash !== '#breaks') location.hash = '#breaks'; setTimeout(randomGame, 30); break;
   }
 });
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.cc) { renderSettings(); return; }
+  if (el.dataset.cb) { const cb = { ...(S.set.catBudgets || {}) }; const v = +el.value; if (v > 0) cb[el.dataset.cb] = v; else delete cb[el.dataset.cb]; S.set.catBudgets = cb; saveSet(); return; }
   if (el.dataset.f) {
     const t = S.tasks[S.openId]; if (!t) return; const f = el.dataset.f; let v = el.value;
     if (f === 'title') { v = v.trim(); if (!v) { el.value = t.title; return; } }
