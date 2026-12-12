@@ -300,7 +300,7 @@ async function breakdown(id, silent) {
 function addTask(o) {
   const ex = o.explicit || {};
   const t = { id: newId(), title: String(o.title || 'New task').slice(0, 200), raw: (o.raw || '').slice(0, 300), notes: '', due: o.due || '', time: o.time || '', est: o.est || 30, imp: o.imp || 2, energy: o.energy || 'med',
-    project: o.project || '', amount: o.amount || 0, cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
+    project: o.project || '', amount: o.amount || 0, repeat: o.repeat || null, link: o.link || '', cat: o.cat || 'other', obj: o.obj || '', sub: o.sub || '',
     steps: [], done: false, doneAt: 0, created: Date.now(), remind: o.remind ?? (+S.set.remind), notified: false, estSet: !!(ex.est || o.estSet), impSet: !!(ex.imp || o.impSet), enSet: !!o.enSet };
   saveTask(t);
   if (S.set.autoBreak) breakdown(t.id, true);
@@ -310,6 +310,11 @@ function addTask(o) {
 const doneToday = () => Object.values(S.tasks).filter(t => t.done && t.doneAt && ymd(new Date(t.doneAt)) === today());
 function complete(t, el) {
   t.done = !t.done; t.doneAt = t.done ? Date.now() : 0;
+  if (t.repeat && t.done) {
+    const nt = { ...clean(t), id: newId(), due: window.Brain.nextDue(t.due, t.repeat, today()), done: false, doneAt: 0, notified: false, snooze: 0, created: Date.now(), spawned: null, steps: (t.steps || []).map(x => ({ ...x, id: newId(), done: false })) };
+    t.spawned = nt.id; saveTask(nt, true);
+    setTimeout(() => toast(`${window.Brain.repeatLabel(t.repeat)}: the next one is set for ${fmtDate(nt.due)}.`), 600);
+  } else if (t.repeat && !t.done && t.spawned && S.tasks[t.spawned] && !(S.tasks[t.spawned].steps || []).some(x => x.done)) { delTask(t.spawned); t.spawned = null; }
   if (catOf(t) === 'Bills') { if (t.done && +t.amount > 0) saveMoney({ id: 'b' + t.id, day: today(), amount: +t.amount, label: t.title, cat: 'Bills', kind: 'bill', taskId: t.id }); else if (!t.done) delMoney('b' + t.id); }
   if (t.done) { if (S.focusId === t.id) S.focusId = null; S.stuck = false; burst(el); const n = doneToday().length; toast(n === 1 ? 'First win of the day. Nice.' : n < 4 ? `That’s ${n} today. Keep it rolling.` : `${n} wins today. You’re on fire.`); }
   saveTask(t);
@@ -347,7 +352,7 @@ function stepQueue(filter) {
 }
 function stepRow(it, n) {
   const t = it.t, st = it.st, f = fmtDue(t);
-  const meta = [esc(t.title), st.pseudo ? '' : `step ${it.pos} of ${it.total}`, `${+st.m || 5} min`, f.txt ? `<span class="${f.cls}">${esc(f.txt)}</span>` : ''].filter(Boolean).join(' · ');
+  const meta = [esc(t.title), st.pseudo ? '' : `step ${it.pos} of ${it.total}`, `${+st.m || 5} min`, f.txt ? `<span class="${f.cls}">${esc(f.txt)}</span>` : '', t.repeat ? '\u21BB ' + esc(window.Brain.repeatLabel(t.repeat).replace('Every ', '').replace(/^day$/, 'daily')) : '', t.link && /link/i.test(st.t) ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">open link \u2197</a>` : ''].filter(Boolean).join(' · ');
   return `<div class="srow${it.first ? '' : ' later'}" data-id="${t.id}">
     ${st.pseudo ? '<span class="chk ghostchk"></span>' : `<button class="chk" data-a="lstep" data-sid="${st.id}" aria-pressed="false" aria-label="Mark step done"></button>`}
     <div class="sb" data-a="open"><b>${esc(st.t)}</b><small>${meta}</small></div>
@@ -424,11 +429,11 @@ function renderToday() {
     box.innerHTML = `<div class="card one tape" data-id="${t.id}">
       <div class="otop"><span class="lbl">Your next tiny step</span>${catChip(t)}</div>
       <h2>${ns ? esc(ns.t) : busy ? 'Breaking it into tiny steps…' : 'Just start for five minutes'}</h2>
-      <p class="otask" data-a="open">for <b>${esc(t.title)}</b>${ns ? ` · about ${+ns.m || 5} min` : ''}</p>
+      <p class="otask" data-a="open">for <b>${esc(t.title)}</b>${ns ? ` · about ${+ns.m || 5} min` : ''}${t.repeat ? ' · \u21BB ' + esc(window.Brain.repeatLabel(t.repeat).toLowerCase()) : ''}</p>
       <p class="why"><span class="pill" style="--bc:${B[b].c}">${B[b].l}</span> ${esc((t.ai && t.ai.why) ? t.ai.why : one.why.join(' · '))}</p>
       ${st.length ? `<div class="prog"><div class="bar"><i style="width:${Math.round(dn / st.length * 100)}%"></i></div>step ${one.pos || dn + 1} of ${st.length}</div>` : ''}
       <div class="acts">
-        <button class="btn pri big" data-a="sprint">Start a ${sp}-min sprint</button>
+        <button class="btn pri big" data-a="sprint">Start a ${sp}-min sprint</button>${t.link ? `<a class="btn" href="${esc(t.link)}" target="_blank" rel="noopener">Open link \u2197</a>` : ''}
         ${ns ? '<button class="btn" data-a="stepdone">Step done</button>' : `<button class="btn" data-a="break"${busy ? ' disabled' : ''}>Break it down</button>`}
         <button class="btn ghost" data-a="notnow">Not now</button>
         <button class="btn ghost" data-a="stuck" aria-expanded="${S.stuck}">I’m stuck</button>
@@ -452,7 +457,7 @@ function stepsHTML(t) {
 function rowHTML(t, withSteps) {
   const sc = t.done ? null : score(t), f = fmtDue(t), st = t.steps || [], dn = st.filter(s => s.done).length;
   const lv = sc ? LEVEL[sc.k.level] : null;
-  const meta = [f.txt ? `<span class="${f.cls}">${esc(f.txt)}</span>` : '', t.done ? '' : `${leftMin(t)} min left`, st.length ? `${dn}/${st.length} steps` : '', lv && lv[0] ? `<span class="lv" style="--bc:${lv[1]}">${lv[0]}</span>` : '', `${{ low: 'low', med: 'medium', high: 'high' }[t.energy || 'med']} energy`, t.project ? esc('#' + t.project) : ''].filter(Boolean).join('<span aria-hidden="true">·</span>');
+  const meta = [f.txt ? `<span class="${f.cls}">${esc(f.txt)}</span>` : '', t.done ? '' : `${leftMin(t)} min left`, st.length ? `${dn}/${st.length} steps` : '', lv && lv[0] ? `<span class="lv" style="--bc:${lv[1]}">${lv[0]}</span>` : '', `${{ low: 'low', med: 'medium', high: 'high' }[t.energy || 'med']} energy`, t.project ? esc('#' + t.project) : '', t.repeat ? '\u21BB ' + esc(window.Brain.repeatLabel(t.repeat)) : '', t.link ? `<a href="${esc(t.link)}" target="_blank" rel="noopener">link \u2197</a>` : ''].filter(Boolean).join('<span aria-hidden="true">·</span>');
   return `<div class="row${t.done ? ' isdone' : ''}" data-id="${t.id}"><button class="chk" data-a="done" aria-pressed="${!!t.done}" aria-label="${t.done ? 'Mark not done' : 'Mark done'}"></button><div class="rbody"><div class="rmain" data-a="open"><div class="rt">${esc(t.title)} ${catChip(t, 'cat sm')}</div><div class="rm">${meta}</div>${sc ? `<div class="rw">${S.busy[t.id] && !withSteps ? '<span class="busy">Breaking it down…</span>' : esc(t.ai && t.ai.why ? t.ai.why : sc.why.join(' · '))}</div>` : ''}</div>${withSteps ? stepsHTML(t) : ''}</div></div>`;
 }
 function renderTasks() {
@@ -566,6 +571,8 @@ function renderDrawer() {
   <div class="fl">How much it matters${seg('dimp', [[1, 'A little'], [2, 'Some'], [3, 'A lot']], t.imp || 2)}</div>
   <div class="fl">Energy it takes${seg('den', [['low', 'Low'], ['med', 'Medium'], ['high', 'High']], t.energy || 'med')}</div>
   ${catOf(t) === 'Bills' || +t.amount > 0 ? `<label class="fl">Amount<span class="cur"><span>$</span><input type="number" inputmode="decimal" step="0.01" min="0" data-f="amount" value="${+t.amount > 0 ? t.amount : ''}" placeholder="0.00"></span></label>` : ''}
+  <div class="g2"><label class="fl">Repeats<select data-f="repeat">${[['', 'Doesn\u2019t repeat'], ['1:day', 'Every day'], ['1:weekday', 'Every weekday'], ['1:week', 'Every week'], ['2:week', 'Every 2 weeks'], ['1:month', 'Every month'], ['3:month', 'Every 3 months'], ['1:year', 'Every year']].map(([v, l]) => `<option value="${v}"${(t.repeat ? t.repeat.n + ':' + t.repeat.unit : '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+  <label class="fl">Link${t.link ? ` <a href="${esc(/^https?:\/\//i.test(t.link) ? t.link : 'https://' + t.link)}" target="_blank" rel="noopener" style="font-weight:700">Open \u2197</a>` : ''}<input type="url" inputmode="url" data-f="link" value="${esc(t.link || '')}" placeholder="Paste a course, doc or meeting link"></label></div>
   <div class="g2"><label class="fl">Category<select data-f="catName">${window.Brain.cats.map(c => `<option${c === catOf(t) ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label><label class="fl">Project (optional)<input data-f="project" list="projs" value="${esc(t.project)}"></label></div>
   <label class="fl">Notes<textarea data-f="notes" rows="3">${esc(t.notes)}</textarea></label>
   <div class="dh" style="margin-top:6px"><h3 style="margin:0">Tiny steps</h3>${(t.steps || []).length ? `<button class="btn ghost sm" data-a="savetpl">Save as my template</button>` : ''}</div>
@@ -626,7 +633,7 @@ let actx = null;
 function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch {} }
 function chime() { try { if (!actx) return; const t = actx.currentTime; [660, 880].forEach((f, i) => { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f; o.type = 'sine'; g.gain.setValueAtTime(0, t + i * .18); g.gain.linearRampToValueAtTime(.16, t + i * .18 + .02); g.gain.exponentialRampToValueAtTime(.001, t + i * .18 + .5); o.connect(g).connect(actx.destination); o.start(t + i * .18); o.stop(t + i * .18 + .55); }); } catch {} }
 async function notify(title, body, tag) {
-  toast(`${title}: ${body}`, null, 9000); chime();
+  toast(/[.!?\u2026)]$|\p{Extended_Pictographic}$/u.test(title.trim()) ? `${title} ${body}` : `${title}: ${body}`, null, 9000); chime();
   try {
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
@@ -852,6 +859,7 @@ document.addEventListener('submit', e => {
   if (f.dataset.form === 'joy') { const x = f.joy.value.trim(); if (!x || !S.j) return; S.j.joys = [...(S.j.joys || []), x.slice(0, 140)]; saveJ(); renderJ(); $('#jbox [name=joy]').focus(); }
 });
 document.addEventListener('click', e => {
+  if (e.target.closest('a[target=_blank]')) return;
   const el = e.target.closest('[data-a]'); if (!el) return; unlockAudio();
   const a = el.dataset.a, v = el.dataset.v, host = el.closest('[data-id]'), t = host ? S.tasks[host.dataset.id] : null;
   switch (a) {
@@ -942,8 +950,10 @@ document.addEventListener('change', e => {
     if (f === 'title') { v = v.trim(); if (!v) { el.value = t.title; return; } }
     if (f === 'est') { v = clampI(v, 5, 1440, 30); t.estSet = true; }
     if (f === 'remind') v = +v;
+    if (f === 'repeat') { const [n, u] = v.split(':'); v = u ? { n: +n, unit: u } : null; if (v && !t.due) t.due = today(); }
+    if (f === 'link') { v = v.trim(); if (v && !/^https?:\/\//i.test(v)) v = 'https://' + v; }
     if (f === 'amount') { v = Math.max(0, Math.round((parseFloat(v) || 0) * 100) / 100); if (t.done && S.money['b' + t.id]) saveMoney({ ...S.money['b' + t.id], amount: v }); }
-    t[f] = v; if (['due', 'time', 'remind'].includes(f)) t.notified = false; saveTask(t); if (f === 'catName') renderDrawer(); return;
+    t[f] = v; if (['due', 'time', 'remind'].includes(f)) t.notified = false; saveTask(t); if (f === 'catName' || f === 'link' || f === 'repeat') renderDrawer(); return;
   }
   if (el.dataset.st) { const t = S.tasks[S.openId]; const s = t && (t.steps || []).find(x => x.id === el.closest('[data-sid]').dataset.sid); if (!s) return; if (el.dataset.st === 't') { if (el.value.trim()) s.t = el.value.trim(); else el.value = s.t; } else s.m = clampI(el.value, 1, 240, 5); saveTask(t); return; }
   if (el.dataset.s) { const k = el.dataset.s; S.set[k] = el.type === 'checkbox' ? el.checked : (k === 'remind' || k === 'budget') ? +el.value : el.value; saveSet(); if (k === 'budget') renderMoney(); if (k === 'breakAfter') drawTimer(); return; }

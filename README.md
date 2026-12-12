@@ -6,6 +6,9 @@ An ADHD-friendly planner journal. It's a website that anyone can add to their ph
 - **Brain-dump box:** type tasks the way you'd say them. `pay bill for telus on friday, dec 16` becomes **Pay Telus Bill**, due Wed, Dec 16, about 10 minutes, filed under Bills & money, with a heads-up that Dec 16 is a Wednesday. A live preview shows what will be added before you press Enter.
 - **Automatic priority:** tasks sort themselves into Do now, Up next, Soon and Whenever, and each one shows why.
 - **Tiny steps, no AI needed:** the app recognises about 20 kinds of task (bills, emails, calls, bookings, job applications, interviews, paperwork, laundry, cleaning, groceries, errands, writing, studying, workouts, plans, gifts, repairs, research…) and uses a step template made for each one, stretched to fit how long the task takes. Edit a task's steps the way you like and tap **Save as my template**: similar tasks use your steps from then on.
+- **Repeating tasks:** type it the way you'd say it: `pay rent monthly on the 1st $1850`, `take vitamins every day`, `team standup weekdays 9am`, `water plants every sunday`, `gym every 2 weeks`, `renew insurance yearly`. Or set **Repeats** on any task. Finishing one sets up the next one automatically (and a paid repeating bill goes in the money tracker each time).
+- **Links:** paste a URL into the brain-dump box and it's saved on the task. The steps then say "open the link", and Today shows an **Open link** button.
+- **Steps that fit the task:** schoolwork and learning (courses, academies, certificates, exams, essays and assignments, readings, webinars, "learn X") get steps like adding the course link, picking today's lesson, taking notes and doing the quiz. Work tasks get the goal, dependencies to chase, links and materials to gather, a first draft, a review and the hand-off. Quick habits get a short three-step version.
 - **Optional Claude:** with Claude switched on (see below), Claude writes the steps and can re-rank the whole list.
 - **Focus sprints, "Not now", and "I'm stuck"** to get moving when it's hard.
 - **Money tracker** on the Today page: bills ask for their amount (or type it, like `pay hydro bill dec 20 $64`). Marking a bill paid logs it, and you can log any other spending in a couple of taps. An optional monthly budget shows how you're tracking.
@@ -13,7 +16,7 @@ An ADHD-friendly planner journal. It's a website that anyone can add to their ph
 - **Calendar, Journal** (mood, little joys, reflection) and **reminders.**
 - **Break room:** a daily colouring page, memory match, word of the day, bubble wrap, and a one-minute breathing exercise.
 - **Make your own theme:** pick your own background, card, text and accent colours, a pattern (stars, hearts, dots, grid, stripes, gingham, waves or plain), a font (including two easy-to-read ones, Lexend and Atkinson Hyperlegible) and corner shape. Changes show as you pick.
-- **14 ready-made themes**, including **Notebook** (ruled paper, red margin, spiral binding, highlighter titles, sticky-note quote) and **Scrapbook collage** (cork board, tilted cards with washi tape, stickers, polaroid quote), plus Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
+- **12 ready-made themes:** Scrapbook, Cherry bloom, Peach sorbet, Lemon gingham, Matcha, Ocean, Pastel grid, Kraft & gold, Clean & simple, and three dark ones: Night desk, Forest night, Cocoa.
 - **Accounts:** email and password. Each person's journal is private to them and syncs across their devices.
 
 It runs on two free services: **Supabase** (database and logins) and **GitHub Pages** (hosting).

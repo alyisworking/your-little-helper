@@ -21,6 +21,7 @@ const PROPER = {
   visa: 'Visa', mastercard: 'Mastercard', amex: 'Amex', paypal: 'PayPal', td: 'TD', rbc: 'RBC', bmo: 'BMO', cibc: 'CIBC', scotiabank: 'Scotiabank', tangerine: 'Tangerine', wealthsimple: 'Wealthsimple', vancity: 'Vancity', 'coast capital': 'Coast Capital',
   amazon: 'Amazon', netflix: 'Netflix', spotify: 'Spotify', disney: 'Disney', apple: 'Apple', google: 'Google', costco: 'Costco', ikea: 'IKEA', walmart: 'Walmart', sephora: 'Sephora', 'shoppers': 'Shoppers', 'london drugs': 'London Drugs', 'canada post': 'Canada Post', 'service canada': 'Service Canada', 'service bc': 'Service BC',
   linkedin: 'LinkedIn', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok', facebook: 'Facebook', zoom: 'Zoom', slack: 'Slack', gmail: 'Gmail', canva: 'Canva', notion: 'Notion', github: 'GitHub', supabase: 'Supabase', iphone: 'iPhone', ipad: 'iPad', macbook: 'MacBook', airpods: 'AirPods',
+  ai: 'AI', chatgpt: 'ChatGPT', claude: 'Claude', anthropic: 'Anthropic', openai: 'OpenAI', coursera: 'Coursera', udemy: 'Udemy', edx: 'edX', duolingo: 'Duolingo', skillshare: 'Skillshare', masterclass: 'MasterClass', hubspot: 'HubSpot', jira: 'Jira', asana: 'Asana', figma: 'Figma', excel: 'Excel', powerpoint: 'PowerPoint',
   ceo: 'CEO', hr: 'HR', seo: 'SEO', kpi: 'KPI', kpis: 'KPIs', pr: 'PR', ux: 'UX', ui: 'UI', pdf: 'PDF', rsvp: 'RSVP', faq: 'FAQ', okr: 'OKR', okrs: 'OKRs', q1: 'Q1', q2: 'Q2', q3: 'Q3', q4: 'Q4', diy: 'DIY', id: 'ID', i: 'I'
 };
 const SMALL = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'for', 'so', 'yet', 'to', 'of', 'in', 'on', 'at', 'by', 'up', 'via', 'with', 'from', 'into', 'about', 'over', 'as', 'per', 'vs']);
@@ -93,6 +94,20 @@ const CATS = [
       if (has(t, /e-?transfer|transfer money|send money/)) return [['Check who you’re paying and how much', 2], ['Open your banking app', 1], ['Send the e-transfer', 3], ['Screenshot the confirmation', 1]];
       return [[`Open the ${who === 'the' ? '' : who + ' '}bill (email, app or website)`.replace('  ', ' '), 3], ['Check the amount owing and the due date', 2], [`Pay it in your banking app or the ${who === 'the' ? 'company’s' : who} app`, 5], ['Save the confirmation number', 2], ['Note when the next bill is due', 1]];
     } },
+  { key: 'study', label: 'School & Learning', est: 45, energy: 'med', imp: 2,
+    test: /\b(study|studying|courses?|class|classes|academy|literacy|learn|learning|homework|assignments?|essays?|practi[cs]e|review notes|lessons?|chapters?|modules?|lectures?|webinars?|workshops?|tutorials?|exams?|quiz(?:zes)?|midterms?|finals|certificat\w*|training|bootcamp|syllabus|thesis|dissertation|lab report|research paper|reading list|coursera|udemy|edx|duolingo|skillshare|khan academy|linkedin learning|masterclass)\b|^read\b/i,
+    obj: t => t.replace(/^(?:finish|complete|do|start|continue|take|study(?:\s+for)?|learn(?:\s+about)?|watch|attend|work\s+on|go\s+to|sign\s+up\s+for|enrol{1,2}\s+in|register\s+for|read|practi[cs]e)\s+(?:the\s+|my\s+|a\s+|an\s+|some\s+)?/i, '').replace(/^(?:module|lesson|chapter|unit|week|part|section)\s+\d+\s+(?:of|in|from|for)\s+(?:the\s+|my\s+)?/i, '').replace(/\s+(?:course|class|program|programme)$/i, '').trim(),
+    steps: (X, sub, t, task) => {
+      const topic = X ? formatTitle(X, 'title') : 'it', link = task && task.link;
+      const L = what => link ? [`Open the ${what} link`, 1] : [`Find the ${what} link and paste it into this task`, 2];
+      if (has(t, /\b(exams?|quiz(?:zes)?|midterms?|finals)\b/)) return [L('study guide or syllabus'), ['List every topic that will be on it', 5], ['Rate each topic: know it, kind of, no idea', 3], ['Study the weakest topic for 20 minutes', 20], ['Quiz yourself with 5 practice questions', 10], ['Pick the next topic for your next session', 2]];
+      if (has(t, /homework|assignment|essay|paper|lab report|thesis|dissertation|project/)) return [L('assignment brief'), ['Highlight what’s being asked, the due date and how it’s graded', 5], ['Research: find 3 good sources and save their links here', 20], ['Outline it in bullet points', 10], ['Write the first draft, messy is fine', 25], ['Check it against the brief, add citations, submit', 10]];
+      if (has(t, /chapter|reading|^read\b|article|book\b/)) return [L('reading'), ['Skim the headings and summary first', 3], ['Read one section with a timer on', 15], ['Write 3 notes in your own words', 5], ['Write down one question you still have', 2]];
+      if (has(t, /lecture|webinar|workshop|seminar|\bclass\b/) && !has(t, /course/)) return [L('class'), ['Skim the topic or slides beforehand', 5], ['Join and take notes', 45], ['Write your 3 biggest takeaways', 5], ['Note any homework or follow-ups', 2]];
+      if (has(t, /course|academy|module|lesson|certific|training|bootcamp|tutorial|coursera|udemy|edx|duolingo|skillshare|khan|linkedin learning|masterclass/))
+        return [L(`${topic}`), [`See how many lessons ${topic} has and pick today’s one`, 3], ['Watch or read one lesson', 20], ['Write 3 key ideas in your own words', 5], ['Do the quiz or practice exercise for that lesson', 10], ['Mark your progress and note where to start next time', 2]];
+      return [link ? [`Open your ${topic} resource`, 1] : [`Find one good resource on ${topic} (course, article or video) and paste the link here`, 10], [`Write what you want to be able to do with ${topic} afterwards`, 3], ['Learn for 20 minutes, one section only', 20], ['Test yourself: explain it in 3 sentences or try a quick quiz', 10], ['Note what to learn next', 2]];
+    } },
   { key: 'job', label: 'Job Application', est: 50, energy: 'high', imp: 2,
     test: /\b(apply|application|job|resume|résumé|cv|cover letter|interview|recruiter|linkedin|portfolio|networking|coffee chat|hiring manager)\b/i,
     parse(t) {
@@ -130,6 +145,7 @@ const CATS = [
     test: /\b(tax(?:es)?|forms?|paperwork|renew|license|licence|passport|claim|receipts?|expenses?|insurance|benefits|ei|cra|lease|contract|documents?|reimburse(?:ment)?|refund|sign)\b/i,
     steps: (X, sub, t) => {
       if (has(t, /\btax/)) return [['Make one folder for this year’s tax slips', 3], ['Gather your slips and receipts (check your email and CRA My Account)', 15], ['Open your tax software and fill in one section', 20], ['Review the summary page', 10], ['File it and save the confirmation', 5]];
+      if (has(t, /insurance|policy/) && has(t, /renew/)) return [['Find your current policy and renewal date', 5], ['Optional: get 1 or 2 quotes to compare', 20], ['Renew online or call your broker', 15], ['Save the new policy documents', 3]];
       if (has(t, /renew|passport|licen[cs]e|\bid\b/)) return [['Check the expiry date and what the renewal needs', 5], ['Fill in the renewal form online', 15], ['Get photos or documents ready if needed', 15], ['Submit, pay, and save the confirmation', 5], ['Add the pickup or delivery date here', 2]];
       if (has(t, /claim|reimburse|refund|insurance|expense/)) return [['Find the receipts or documents', 5], ['Log in to the claim portal', 3], ['Fill in the claim, one section at a time', 10], ['Upload the receipts and submit', 5], ['Note the claim number', 1]];
       if (has(t, /sign|lease|contract/)) return [['Open the document', 2], ['Read the key parts: dates, money, cancellation', 10], ['Write down any questions and ask them', 5], ['Sign it and save a copy', 3]];
@@ -176,20 +192,22 @@ const CATS = [
     } },
   { key: 'meeting', label: 'Work', est: 20, energy: 'med', imp: 2,
     test: /\b(meeting|prep for|prepare for|1:1|one on one|agenda|standup|check-in with)\b/i,
-    steps: () => [['Reread the invite or last notes', 5], ['Write the goal of the meeting in one sentence', 3], ['List 3 points or questions', 7], ['Open the links and files you’ll need', 5]] },
+    steps: (X, sub, t, task) => has(t, /stand-?up|check-in/) ? [[task && task.link ? 'Open the meeting link' : 'Find the meeting link and paste it into this task', 1], ['Jot 3 lines: what you did, what\u2019s next, any blockers', 3], ['Join on time', 15]] : [[task && task.link ? 'Open the meeting link and reread the invite' : 'Find the invite and paste the meeting link into this task', 3], ['Write the goal of the meeting in one sentence', 3], ['Check dependencies: anything you need from someone before it?', 3], ['List 3 points or questions', 7], ['Open the files you\u2019ll need', 5]] },
   { key: 'write', label: 'Work', est: 60, energy: 'high', imp: 2,
     test: /^(write|draft|finish|edit|proofread|outline|revise|rewrite|create|design|make)\b|\b(essay|report|blog|article|proposal|newsletter|caption|captions|brief|deck|slides|presentation|copy|script|bio|press release|post|campaign|content calendar)\b/i,
-    steps: (X, sub, t) => {
-      if (has(t, /deck|slides|presentation/)) return [['Write the one main message in a sentence', 3], ['List 5 to 7 slide titles', 5], ['Fill each slide with 1 to 3 bullets', 20], ['Add visuals or charts', 15], ['Practise it once out loud', 10]];
+    steps: (X, sub, t, task) => {
+      const mats = task && task.link ? ['Open the link and gather any other materials you need', 5] : ['Gather the links, data and materials into this task', 5];
+      const deps = ['Check dependencies: anything you need from someone? Ask now', 3];
+      if (has(t, /report|analysis|recap|summary/)) return [['Write the question this report answers', 3], deps, mats, ['Outline the sections', 5], ['Write the key findings first', 20], ['Add the charts and details', 15], ['Proofread and share it', 5]];
+      if (has(t, /deck|slides|presentation/)) return [['Write the one main message in a sentence', 3], mats, ['List 5 to 7 slide titles', 5], ['Fill each slide with 1 to 3 bullets', 20], ['Add visuals or charts', 15], ['Practise it once out loud', 10]];
       if (has(t, /caption|post\b|instagram|tiktok|reel/)) return [['Decide the goal of the post in one line', 2], ['Write 3 hook options', 5], ['Pick one and write the caption', 10], ['Pick or make the visual', 10], ['Schedule it or post it', 3]];
       if (has(t, /newsletter|campaign|email blast/)) return [['Write the one thing readers should do', 3], ['Draft the subject line, 3 options', 5], ['Write the body: hook, value, call to action', 20], ['Add images and links', 10], ['Send yourself a test, then schedule', 5]];
       if (has(t, /proofread|edit|revise/)) return [['Read it once without fixing anything', 10], ['Fix the big things: order and missing parts', 15], ['Fix the small things: typos and wording', 10], ['Save the final version', 1]];
-      return [['Open a doc and write the title', 2], ['Brain-dump bullet points, no sentences yet', 5], ['Put the bullets in order', 5], ['Draft the first section, messy is fine', 15], ['Draft the rest', 15], ['Read it once and fix the obvious stuff', 10]];
+      return [['Open a doc and write the title', 2], mats, deps, ['Brain-dump bullet points, no sentences yet', 5], ['Put the bullets in order', 5], ['Draft the first section, messy is fine', 15], ['Draft the rest', 15], ['Read it once and fix the obvious stuff', 10]];
     } },
-  { key: 'study', label: 'Learning', est: 30, energy: 'med', imp: 2,
-    test: /\b(study|read|course|learn|homework|practice|review notes|lesson|chapter|module|lecture|webinar|tutorial|exam|quiz)\b/i,
-    steps: (X, sub, t) => has(t, /exam|quiz|test/) ? [['List the topics that will be covered', 5], ['Pick the one you know least', 2], ['Study it for 20 minutes', 20], ['Test yourself: 5 quick questions', 10], ['Plan the next topic', 2]]
-      : [['Set up a quiet spot and open the material', 2], ['Focus on just one part for 10 minutes', 10], ['Write down 3 things you learned', 5], ['Note where to pick up next time', 2]] },
+  { key: 'work', label: 'Work', est: 60, energy: 'high', imp: 2,
+    test: /\b(project|client|deliverables?|launch|roadmap|strategy|analysis|audit|stakeholders?|kick-?off|onboard\w*|pitch|spreadsheet|dashboard|okrs?|kpis?|q[1-4]|quarterly|sprint|ticket|jira|asana|figma|handoff|hand-off)\b|\bwork\b(?!\s*out)/i,
+    steps: (X, sub, t, task) => [['Write the goal and what “done” looks like', 3], ['Check dependencies: who or what are you waiting on? Send those asks now', 5], [task && task.link ? 'Open the link and gather the other files and materials you need' : 'Gather the links, files and materials into this task', 5], ['Do the first piece, rough is fine', 25], ['Ask someone for a quick review or feedback', 3], ['Finish it, share it, and note any follow-ups', 10]] },
   { key: 'move', label: 'Self-care', est: 30, energy: 'high', imp: 1,
     test: /\b(workout|work out|gym|run|walk|yoga|stretch|exercise|pilates|swim|bike|hike|dance class|meditate|nap|rest)\b/i,
     steps: (X, sub, t) => has(t, /walk/) ? [['Put on shoes and grab your keys', 2], ['Walk for 10 minutes, any direction', 10], ['Turn around and come back', 10]]
@@ -205,12 +223,15 @@ const CATS = [
   { key: 'fix', label: 'House Work', est: 45, energy: 'med', imp: 2,
     test: /\b(fix|repair|replace|install|set up|setup|assemble|hang|update)\b/i,
     steps: () => [['Figure out exactly what needs doing', 5], ['Look up how (one good video or guide)', 10], ['Gather the tools or parts', 5], ['Do it', 20], ['Test it and tidy up', 5]] },
+  { key: 'habit', label: 'Habits', est: 5, energy: 'low', imp: 1,
+    test: /^(take|water|feed|drink|floss|brush|charge|plug in|empty|stretch|journal|meditate|make the bed|walk the dog|check)\b|\b(vitamins?|meds|medication|plants|skincare|sunscreen)\b/i,
+    steps: (X, sub, t, task) => [['Get what you need for it', 1], [`Do it: ${t}`, 5], ['Tick it off. That’s a win.', 1]] },
   { key: 'research', label: 'Research', est: 30, energy: 'med', imp: 2,
     test: /\b(research|look into|compare|find out|figure out|decide|choose|pick)\b/i,
     steps: () => [['Write the question in one sentence', 3], ['Find 3 options', 15], ['Quick pros and cons for each', 10], ['Pick one. Good enough is good.', 5]] }
 ];
 const GENERIC = { key: 'other', label: 'Other', est: 30, energy: 'med', imp: 2 };
-const genericSteps = est => { const st = [['Open what you need and get set up', 3], ['Write one sentence about what “done” looks like', 3]]; let r = Math.max(est - 11, 10), i = 1; while (r > 0 && st.length < 7) { const m = Math.min(15, r); st.push([i === 1 ? 'Do the first rough piece' : `Keep going, piece ${i}`, m]); r -= m; i++; } st.push(['Quick check, then mark it done', 5]); return st; };
+const genericSteps = (est, title) => { const st = [[title ? `Open what you need for “${title}”` : 'Open what you need and get set up', 3], ['Write one sentence about what “done” looks like', 3]]; let r = Math.max(est - 11, 10), i = 1; while (r > 0 && st.length < 7) { const m = Math.min(15, r); st.push([i === 1 ? 'Do the first rough piece' : `Keep going, piece ${i}`, m]); r -= m; i++; } st.push(['Quick check, then mark it done', 5]); return st; };
 function categorize(t) { for (const c of CATS) if (c.test.test(t)) return c; return GENERIC; }
 
 // ---------- parsing ----------
@@ -226,6 +247,17 @@ function parse(raw, opts = {}) {
   const setTime = (h, mi, ap) => { h = +h; mi = +(mi || 0); if (ap) { ap = ap.toLowerCase().replace(/\./g, ''); if (ap[0] === 'p' && h < 12) h += 12; if (ap[0] === 'a' && h === 12) h = 0; } if (h > 23 || mi > 59) return false; o.time = pad(h) + ':' + pad(mi); o.explicit.time = 1; };
   const fut = (m, d, y) => { if (m < 0 || d < 1 || d > 31) return null; let yy = y ? +y : T.getFullYear(); if (yy < 100) yy += 2000; let dt = new Date(yy, m, d); if (dt.getMonth() !== m) return null; if (!y && dt < T) dt = new Date(yy + 1, m, d); return dt; };
 
+  rm(/\s((?:https?:\/\/|www\.)[^\s<>"]+)/gi, (m, u) => { o.link = /^www\./i.test(u) ? 'https://' + u : u; });
+  const setRep = (n, unit) => { o.repeat = { n: Math.max(1, +n || 1), unit }; };
+  rm(/\s(?:every\s+(?:single\s+)?day|daily|each\s+day|everyday)\b/gi, () => setRep(1, 'day'));
+  rm(/\s(?:every\s+weekday|on\s+weekdays|weekdays)\b/gi, () => setRep(1, 'weekday'));
+  rm(/\s(?:every\s+(?:other|2|two)\s+weeks?|bi-?weekly|fortnightly)\b/gi, () => setRep(2, 'week'));
+  rm(/\severy\s+(\d+|two|three|four)\s+(days?|weeks?|months?)\b/gi, (m, n, u) => setRep({ two: 2, three: 3, four: 4 }[n.toLowerCase()] || n, u.toLowerCase().replace(/s$/, '')));
+  rm(/\s(?:every|each)\s+(sun|mon|tues|tue|wed|weds|thurs|thur|thu|fri|sat)(?:day|nesday|rsday|sday|urday)?s?\b/gi, (m, d) => { setRep(1, 'week'); const i = WDN.findIndex(x => x.startsWith(d.toLowerCase().slice(0, 3))); if (!o.due) { const n = (i - T.getDay() + 7) % 7; setDate(plus(n)); } });
+  rm(/\s(?:every\s+week|weekly|each\s+week)\b/gi, () => setRep(1, 'week'));
+  rm(/\s(?:every\s+other\s+month)\b/gi, () => setRep(2, 'month'));
+  rm(/\s(?:every\s+month|monthly|each\s+month)\b/gi, () => setRep(1, 'month'));
+  rm(/\s(?:every\s+year|yearly|annually|each\s+year)\b/gi, () => setRep(1, 'year'));
   rm(/\s#([\p{L}\d][\p{L}\d_-]*)/gu, (m, p) => { o.project = p.replace(/[-_]/g, ' '); });
   rm(/\s(!{1,3})(?=[\s,.]|$)/g, (m, b) => { o.imp = Math.min(3, b.length + 1); o.explicit.imp = 1; });
   rm(/\s(urgent|asap|a\.s\.a\.p\.?)(?=[\s,.!]|$)/gi, () => { o.imp = 3; o.explicit.imp = 1; });
@@ -263,6 +295,7 @@ function parse(raw, opts = {}) {
     if (!o.due) { let n = (i - T.getDay() + 7) % 7; if (which && /next/i.test(which)) n = n === 0 ? 7 : n + 7; setDate(plus(n)); }
   });
   rm(/\s(?:in the\s)?(morning|afternoon|evening)\b/gi, (m, p) => { partOfDay = p.toLowerCase(); });
+  if (o.repeat && !o.due) { if (o.repeat.unit === 'weekday') { let n = 0; while ([0, 6].includes(plus(n).getDay())) n++; setDate(plus(n)); } else setDate(T); }
   if (partOfDay && !o.time) { o.time = { morning: '09:00', afternoon: '14:00', evening: '19:00' }[partOfDay]; o.explicit.time = 1; }
   if (wd != null && o.due) {
     const dt = new Date(o.due + 'T12:00:00');
@@ -296,8 +329,9 @@ function steps(task, templates) {
   let st;
   const mine = templates && templates[c.key !== 'other' ? c.key : 'other'];
   if (mine && mine.length) { st = mine.map(s => [String(s.t).replace(/\{X\}/g, X ? capWords(X) : 'it'), +s.m || 5]); }
-  else if (c.steps) st = c.steps(X, task.sub, String(task.title || '').toLowerCase());
-  else st = genericSteps(+task.est || 30);
+  else if (c.steps) st = c.steps(X, task.sub, String(task.title || '').toLowerCase(), task);
+  else st = (+task.est || 30) <= 10 ? [['Get what you need for it', 1], [`Do it: ${task.title}`, Math.max(2, (+task.est || 5) - 2)], ['Tick it off', 1]] : genericSteps(+task.est || 30, task.title);
+  if (task.repeat) st = st.filter(s => !/next (one|bill|time it|month)|reminder for next|next one is due|next bill is due/i.test(s[0]));
   // stretch to fit a longer task
   const want = +task.est || 0, sum = st.reduce((a, s) => a + s[1], 0);
   if (task.estSet && want > sum * 1.4 && st.length < 8) {
@@ -320,14 +354,39 @@ function describe(p, fmtDate, fmtTime) {
   if (p.due) bits.push(fmtDate(p.due) + (p.time ? ' ' + fmtTime(p.time) : ''));
   else if (p.time) bits.push('Today ' + fmtTime(p.time));
   bits.push('~' + (p.est >= 60 && p.est % 60 === 0 ? p.est / 60 + ' h' : p.est + ' min'));
+  if (p.repeat) bits.push(repeatLabel(p.repeat));
+  if (p.link) { try { bits.push('\u{1F517} ' + new URL(p.link).hostname.replace(/^www\./, '')); } catch { bits.push('\u{1F517} link'); } }
   if (p.amount) bits.push('$' + p.amount.toFixed(2));
   if (p.catLabel) bits.push(p.catLabel);
   if (p.project) bits.push('#' + p.project);
   if (p.imp === 3) bits.push('important');
   return bits;
 }
-const CAT_LIST = ['Job Application', 'Work', 'Bills', 'Paperwork', 'House Work', 'Errands', 'Emails & Messages', 'Calls', 'Appointments', 'Learning', 'Self-care', 'Plans & Events', 'Research', 'Other'];
-const CAT_COLOR = { 'Job Application': '#7b4fd0', 'Work': '#2f6fdf', 'Bills': '#d23b4e', 'Paperwork': '#b7791f', 'House Work': '#2b9a6a', 'Errands': '#e0702b', 'Emails & Messages': '#0b8ea3', 'Calls': '#0b8ea3', 'Appointments': '#c2417a', 'Learning': '#5c6bc0', 'Self-care': '#3aa17e', 'Plans & Events': '#d14b8f', 'Research': '#6b7280', 'Other': '#8a8a8a' };
-const Brain = { cats: CAT_LIST, catColor: l => CAT_COLOR[l] || '#8a8a8a', parse, steps, toTemplate, describe, categorize: t => categorize(t).key, formatTitle, labelFor: k => ((CATS.find(c => c.key === k) || GENERIC).label) };
+function repeatLabel(r) {
+  if (!r) return '';
+  const n = +r.n || 1;
+  if (r.unit === 'weekday') return 'Every weekday';
+  if (n === 1) return { day: 'Every day', week: 'Every week', month: 'Every month', year: 'Every year' }[r.unit] || '';
+  return `Every ${n} ${r.unit}s`;
+}
+// The next date a repeating task is due, after the one just finished (never in the past).
+function nextDue(due, r, todayStr) {
+  const pd = s => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c); };
+  const T = todayStr ? pd(todayStr) : new Date(new Date().setHours(0, 0, 0, 0));
+  let d = due ? pd(due) : new Date(T); const n = Math.max(1, +r.n || 1), day0 = d.getDate();
+  const step = () => {
+    if (r.unit === 'day') d.setDate(d.getDate() + n);
+    else if (r.unit === 'weekday') { do d.setDate(d.getDate() + 1); while ([0, 6].includes(d.getDay())); }
+    else if (r.unit === 'week') d.setDate(d.getDate() + 7 * n);
+    else if (r.unit === 'month') { const m = d.getMonth() + n, y = d.getFullYear(); const last = new Date(y, m + 1, 0).getDate(); d = new Date(y, m, Math.min(day0, last)); }
+    else if (r.unit === 'year') d = new Date(d.getFullYear() + n, d.getMonth(), Math.min(day0, new Date(d.getFullYear() + n, d.getMonth() + 1, 0).getDate()));
+    else d.setDate(d.getDate() + 1);
+  };
+  step(); let guard = 0; while (d <= T && guard++ < 1000) step();
+  return ymd(d);
+}
+const CAT_LIST = ['Job Application', 'Work', 'Bills', 'Paperwork', 'House Work', 'Errands', 'Emails & Messages', 'Calls', 'Appointments', 'School & Learning', 'Self-care', 'Plans & Events', 'Habits', 'Research', 'Other'];
+const CAT_COLOR = { 'Job Application': '#7b4fd0', 'Work': '#2f6fdf', 'Bills': '#d23b4e', 'Paperwork': '#b7791f', 'House Work': '#2b9a6a', 'Errands': '#e0702b', 'Emails & Messages': '#0b8ea3', 'Calls': '#0b8ea3', 'Appointments': '#c2417a', 'School & Learning': '#5c6bc0', 'Self-care': '#3aa17e', 'Plans & Events': '#d14b8f', 'Habits': '#e0702b', 'Research': '#6b7280', 'Other': '#8a8a8a' };
+const Brain = { repeatLabel, nextDue, cats: CAT_LIST, catColor: l => CAT_COLOR[l] || '#8a8a8a', parse, steps, toTemplate, describe, categorize: t => categorize(t).key, formatTitle, labelFor: k => ((CATS.find(c => c.key === k) || GENERIC).label) };
 if (typeof module !== 'undefined' && module.exports) module.exports = Brain; else root.Brain = Brain;
 })(typeof window !== 'undefined' ? window : globalThis);
